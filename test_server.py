@@ -93,6 +93,34 @@ try:
 except server.Oops:
     pass
 
+# «Был у нас»: набор в списке, его деталей не ищем, не ждём и не предлагаем; передумали — всё как было
+def status(num="100-1"):
+    return next(s["status"] for s in server.list_sets(con) if s["set_num"] == num)
+
+
+con.execute("savepoint was")
+for s in server.list_sets(con):
+    server.set_status(con, s["set_num"], "need")
+torso = lambda: "973" in {r["part_num"] for r in server.ours(con)}
+have = [tuple(r) for r in con.execute("select * from need order by 1, 2, 3")]
+assert status() == "need" and torso()
+server.set_status(con, "100-1", "gone")
+assert status() == "gone" and not torso()
+assert not server.where(con, [{"part_num": "973", "color_id": 0}])[0]
+server.set_status(con, "100-1", "need")
+assert status() == "need" and torso() and have == [tuple(r) for r in con.execute("select * from need order by 1, 2, 3")]
+# деньги: копейки не теряются, пусто — «не знаем», ноль — «отдали бесплатно», ерунду не записываем
+cents = [server.set_money(con, "100-1", "paid", t)["value"] for t in ("199,99", "1 234.5", "0", "", "80")]
+assert cents == [19999, 123450, 0, None, 8000], cents
+server.set_money(con, "100-1", "sold", "0")
+for bad in ("-5", "12,345", "дорого", "99999999"):
+    try:
+        server.set_money(con, "100-1", "paid", bad)
+        raise AssertionError(f"записали {bad}")
+    except server.Oops:
+        pass
+assert [(s["paid"], s["sold"]) for s in server.list_sets(con) if s["set_num"] == "100-1"] == [(8000, 0)]
+con.execute("rollback to was")
 # серия — верхний раздел каталога, календари не теряются в «сезонных»
 themes = {i: (name, up) for i, name, up in con.execute("select id, name, parent_id from rb.themes")}
 assert [server.series(themes, t) for t in (1, 3, 6, 7, None)] == ["Technic", "City", "City", "Minions", ""]

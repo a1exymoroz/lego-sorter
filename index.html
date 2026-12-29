@@ -117,7 +117,12 @@ form { display: grid; gap: 8px; }
 .field > :first-child { flex: 1; min-width: 0; padding: 10px 14px; resize: none; border-radius: 10px; border: 2px solid var(--line); background: #fff; }
 .choice { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; background: var(--page); padding: 4px; border-radius: 12px; }
 .two-way { grid-template-columns: 1fr 1fr; background: #fff; }
-.choice button { border-radius: 9px; padding: 6px 4px; font-size: 15px; font-weight: 600; line-height: 1.15; }
+.choice.four { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@media (min-width: 600px) { .choice.four { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+
+.choice a { display: grid; place-items: center; min-height: 44px; text-align: center; text-decoration: none; }
+.choice a[aria-current] { background: var(--ink); color: #fff; }
+.choice :is(button, a) { border-radius: 9px; padding: 6px 4px; font-size: 15px; font-weight: 600; line-height: 1.15; }
 .choice button[aria-pressed=true] { background: var(--ink); color: #fff; }
 .row { display: grid; grid-template-columns: 60px minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 8px 0; border-top: 1px solid var(--line); }
 .row img, .row .noimg { width: 60px; height: 60px; object-fit: contain; }
@@ -194,6 +199,25 @@ body.showcase { background: linear-gradient(#e6f8ff, #e6eefd 50vh) fixed; }
 .chest .cabinet { width: auto; justify-self: stretch; }
 @media (min-width: 900px) { main:has(.parts, .range) { max-width: min(1152px, 100vw - 32px); } main > .choice, .addset > form { max-width: 620px; } .racks { grid-template-columns: repeat(2, minmax(0, 1fr)); } .racks .book { padding: 18px 16px; } }
 
+/* Деньги */
+.totals { display: flex; flex-wrap: wrap; gap: 14px 32px; }
+.totals small { display: block; }
+.totals b { font-size: 28px; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.totals p { flex-basis: 100%; }
+.currency select { font: inherit; min-height: 44px; margin-left: 8px; padding: 0 10px; border: 2px solid var(--line); border-radius: 10px; background: #fff; color: inherit; }
+.cost { display: grid; grid-template-columns: 60px minmax(0, 1fr) 116px; gap: 8px 12px; align-items: center; padding: 12px 0; border-top: 1px solid var(--line); }
+.cost > img, .cost > .noimg { width: 60px; height: 56px; object-fit: contain; }
+.cost > div > a { text-decoration: none; overflow-wrap: anywhere; }
+.cost small { display: block; }
+.cost label { display: grid; gap: 3px; font-size: 14px; color: var(--soft); }
+.cost input { width: 100%; min-height: 44px; padding: 0 10px; font-size: 17px; text-align: right; font-variant-numeric: tabular-nums; border: 2px solid var(--line); border-radius: 10px; background: #fff; color: var(--ink); }
+.cost input[aria-invalid] { border-color: #a01205; }
+.cost .fate { grid-column: 2 / -1; display: flex; gap: 4px 16px; align-items: center; justify-content: space-between; }
+.cost .fate label { width: 116px; order: 1; }
+.cost .fate > b { flex-basis: 100%; margin-top: 4px; }
+.cost .fate > div { display: flex; flex-wrap: wrap; gap: 0 16px; }
+.cost .link { font-size: 15px; }
+
 .cabinet { display: grid; gap: 14px; }
 .half { display: grid; grid-template-rows: 1fr auto; padding: 8px 6px 0; background: #dcc7a6; border-radius: 4px; box-shadow: 0 8px 20px rgb(27 42 52 / .16); }
 .half small { margin: 6px -6px 0; padding: 7px 8px; font-size: 13px; text-align: center; color: #4d3c22; background: #cdb491; border-top: 2px solid #a98f6c; border-radius: 0 0 4px 4px; }
@@ -245,9 +269,9 @@ dialog .top img { width: 112px; aspect-ratio: 1; object-fit: contain; border-rad
 </div>
 <nav class="tabs" aria-label="Разделы">
   <a href="#sort"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10h18v9H3zM6 6h4v4H6zM14 6h4v4h-4z"/></svg>Разбор</a>
-  <a href="#live"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h12v10H3zM15 11l6-3v8l-6-3z"/></svg>Камера</a>
   <a href="#sets"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8l8-4 8 4v9l-8 4-8-4zM4 8l8 4 8-4M12 12v9"/></svg>Наборы</a>
   <a href="#closet"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 3h16v18H4zM4 9h16M4 15h16M10.500 6h3M10.500 12h3M10.500 18h3"/></svg>Шкаф</a>
+  <a href="#money"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h15v13H3zM3 7l12-3v3M18 11h3v5h-3"/><circle cx="15" cy="13.500" r="1"/></svg>Деньги</a>
   <a href="#shots"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18v14H3zM3 16l5-5 4 4 3-3 6 5"/><circle cx="15.500" cy="9" r="1.500"/></svg>Фото</a>
 </nav>
 <input type="file" id="camera" accept="image/*" capture="environment" hidden>
@@ -287,7 +311,7 @@ const spot = i => ['Нижний ящик, левая половина', 'Ниж
 const link = v => `<a class="num" href="https://rebrickable.com/parts/${encodeURIComponent(v.part_num)}/" target="_blank" rel="noreferrer" title="Рассмотреть деталь в каталоге">${esc(v.number)}</a>`
 const pic = (url, alt = '') => url ? `<img src="${esc(url)}" alt="${esc(alt)}" loading="lazy">` : '<span class="noimg">нет фото</span>'
 
-let sets = [], drawers = [], shelf = [], progress = {}, claude = false, shot = null, setParts = [], onlyMissing = true, found = [], shots = [], secure = 0, cam = null, byset = false
+let sets = [], drawers = [], shelf = [], progress = {}, claude = false, shot = null, setParts = [], onlyMissing = true, found = [], shots = [], secure = 0, cam = null, byset = false, currency = '', saving = null
 
 async function api(path, body) {
   const raw = body instanceof Blob
@@ -303,9 +327,9 @@ function say(text) { $('#say').textContent = text; clearTimeout(sayTimer); sayTi
 
 let polling
 async function loadSets() {
-  ({ sets, progress, drawers, claude, secure, byset } = await api('/api/sets'))
+  ({ sets, progress, drawers, claude, secure, byset, currency } = await api('/api/sets'))
   clearTimeout(polling)
-  if (progress.done < progress.total) polling = setTimeout(async () => { await loadSets(); if (!shot && !location.hash.startsWith('#set/') && !document.activeElement?.matches('textarea')) draw() }, 2500)
+  if (progress.done < progress.total) polling = setTimeout(async () => { await loadSets(); if (!shot && !location.hash.startsWith('#set/') && !document.activeElement?.matches('textarea, input')) draw() }, 2500)
 }
 const waiting = () => progress.done < progress.total ? `<p class="soft" role="status">Готовлю картинки деталей: ${progress.done} из ${progress.total}. Новые наборы начнут узнаваться, когда закончу.</p>`
   : progress.error ? `<p class="bad">Не для всех деталей нашлась картинка: ${esc(progress.error)}</p>` : ''
@@ -313,17 +337,18 @@ const waiting = () => progress.done < progress.total ? `<p class="soft" role="st
 // ------------------------------------------------ разбор
 
 const modes = () => `<div class="choice two-way" role="group" aria-label="Как разбираем"><button data-act="sorting" data-n="0" aria-pressed="${!byset}">По видам в комод</button><button data-act="sorting" data-n="1" aria-pressed="${byset}">Сразу по наборам</button></div>`
+const ways = live => `<nav class="choice two-way" aria-label="Чем смотреть"><a href="#sort" ${live ? '' : 'aria-current="page"'}>Фото горсти</a><a href="#live" ${live ? 'aria-current="page"' : ''}>Камера, по одной</a></nav>`
 function sortView() {
   if (!sets.length) return `<h1>Сначала внесите свои наборы</h1><p>По номерам с коробок узнаю, какие в них детали. После этого можно фотографировать.</p><a class="btn go" href="#sets">Внести наборы</a>${guide(true)}`
-  if (!shot) return `${modes()}<h1>Положите 10–15 деталей на белый лист</h1><p>${byset ? '' : 'Знакомые детали раскладывайте сразу руками, фото нужно для непонятных. '}Кладите пупырышками вверх: на картинках каталога детали стоят так. Оставляйте между ними просвет в палец. Снимайте немного сбоку: строго сверху пластина и кирпичик выглядят одинаково.</p>${waiting()}
+  if (!shot) return `${ways(false)}<h1>Положите 10–15 деталей на белый лист</h1><p>${byset ? '' : 'Знакомые детали раскладывайте сразу руками, фото нужно для непонятных. '}Кладите пупырышками вверх: на картинках каталога детали стоят так. Оставляйте между ними просвет в палец. Снимайте немного сбоку: строго сверху пластина и кирпичик выглядят одинаково.</p>${waiting()}<h2>Куда складываем</h2>${modes()}
     <button class="link" data-act="gallery" style="text-align:center">Взять готовое фото</button>${guide(false)}`
   const photo = `<div class="photo"><img src="${shot.url}" alt="Ваше фото">${(shot.parts || []).map((p, i) => `<button data-act="fix" data-i="${i}" class="${p.box[0] / shot.width > .82 ? 'edge' : ''}" style="left:${p.box[0] / shot.width * 100}%;top:${p.box[1] / shot.height * 100}%;width:${p.box[2] / shot.width * 100}%;height:${p.box[3] / shot.height * 100}%" aria-label="${p.done ? 'Уже на месте' : p.unsure ? 'Проверьте деталь' : `${p.pick ? `Деталь ${esc(p.pick.number)}, ` : ''}${placeName(p)}`}">${photoTag(p)}</button>`).join('')}</div>`
-  if (shot.error) return `${photo}<p class="bad" role="alert">${esc(shot.error)}</p>`
+  if (shot.error) return `${ways(false)}${photo}<p class="bad" role="alert">${esc(shot.error)}</p>`
   if (!shot.parts) return `${photo}<h1 role="status">Смотрю, что на фото…</h1>`
   const ask = shot.parts.filter(p => p.unsure && !p.done), groups = new Map()
   for (const p of shot.parts) if (!p.unsure) { const k = (p.done || '') + p.place + (p.place === 'closet' ? p.drawer : ''); groups.set(k, [...groups.get(k) || [], p]) }
   const list = [...groups.values()], todo = list.filter(g => !g[0].done), done = list.filter(g => g[0].done)
-  return `${photo}
+  return `${ways(false)}${photo}
     <h2>${!ask.length && !todo.length ? 'Всё разложено' : `Нашёл ${pcs(shot.parts.length)}${ask.length ? `, сомневаюсь в ${ask.length}` : ''}`}</h2>
     <p class="soft">На метке сверху номер детали LEGO, снизу номер набора, куда её положить, или карта шкафа с жёлтым отделением. ${ask.length ? `Знак «?» значит, что я не уверен: ${askable() ? 'спросите Claude кнопкой внизу или ' : ''}выберите ниже такую же деталь.` : 'Деталь без метки я не разглядел: снимите её ещё раз со следующими.'}</p>
     ${modes()}
@@ -467,7 +492,7 @@ function setsView() {
   if (!groups[current]) current = rows[0]?.[0]
   const row = (title, list, id = title) => list.length ? `<section class="series ${list.length > 1 || !id ? '' : 'one'}" data-series="${esc(id)}"><h2 class="logo">${esc(title)}</h2><div class="shelf">${list.map(setCard).join('')}</div></section>` : ''
   return `<h1>Наборы</h1><details class="addset" data-keep="add" ${sets.length ? '' : 'open'}><summary>Добавить набор</summary><form data-act="add" class="block"><label for="nums">Номера с коробок, название набора или весь список с сайта LEGO</label><div class="field"><textarea id="nums" rows="2" autocomplete="off" placeholder="60337, 42115, 31129" enterkeyhint="done"></textarea><button class="btn">Добавить</button></div><div id="found"></div></form></details>${waiting()}
-    <div class="range">${rows.length > 1 ? `<nav class="chips" aria-label="Серии">${rows.map(([t, list]) => `<button class="chip" style="${paint(t)}" data-act="series" data-to="${esc(t)}" ${t === current ? 'aria-current="true"' : ''}><span class="logo">${esc(t)}</span><i>${list.length}</i></button>`).join('')}</nav>` : ''}${rows.map(([t, list]) => row(t, list)).join('')}${row('Собраны', by('built'), '')}${row('Не собираем', by('skip'), '')}</div>`
+    <div class="range">${rows.length > 1 ? `<nav class="chips" aria-label="Серии">${rows.map(([t, list]) => `<button class="chip" style="${paint(t)}" data-act="series" data-to="${esc(t)}" ${t === current ? 'aria-current="true"' : ''}><span class="logo">${esc(t)}</span><i>${list.length}</i></button>`).join('')}</nav>` : ''}${rows.map(([t, list]) => row(t, list)).join('')}${row('Собраны', by('built'), '')}${row('Не собираем', by('skip'), '')}${row('Были у нас', by('gone'), '')}</div>`
 }
 function markSeries(name) {
   current = name
@@ -499,7 +524,7 @@ async function addSets(text) {
   await loadSets(); setTimeout(loadSets, 1500); draw()
 }
 
-const STATUS = { need: 'Ищем детали', built: 'Собран', skip: 'Не собираем' }
+const STATUS = { need: 'Ищем детали', built: 'Собран', skip: 'Не собираем', gone: 'Был у нас' }
 const wide = matchMedia('(min-width: 900px)')  // на компьютере страница инструкции, на телефоне список
 wide.addEventListener('change', () => { if ($('.parts')) draw() })
 const PENCIL = '<path d="M14 24 60 12 16 38 66 26 14 52 68 40 18 66 66 56"/>'
@@ -522,20 +547,54 @@ function setView(num) {
   const rows = setParts.filter(p => !onlyMissing || p.have < p.qty), left = s.total - s.have
   let last = -1
   return `<a href="#sets">Все наборы</a><div class="set">${setTag(s)}${setImg(s) || pic()}<div><h1>${esc(s.name)}</h1><small>${s.year} год</small></div></div>
-    <div class="choice" role="group" aria-label="Что с набором">${Object.entries(STATUS).map(([k, v]) => `<button data-act="status" data-num="${esc(num)}" data-status="${k}" aria-pressed="${s.status === k}">${v}</button>`).join('')}</div>
+    <div class="choice four" role="group" aria-label="Что с набором">${Object.entries(STATUS).map(([k, v]) => `<button data-act="status" data-num="${esc(num)}" data-status="${k}" aria-pressed="${s.status === k}">${v}</button>`).join('')}</div>
     ${s.status === 'need' ? `<section class="block parts"><h2>${left ? `Осталось найти ${pcs(left)} из ${s.total}` : s.total ? 'Все детали найдены, можно собирать' : 'В каталоге нет списка деталей'}</h2>
       <button class="btn quiet" data-act="filter">${onlyMissing ? 'Показать и найденные' : 'Показать только недостающие'}</button>
       ${wide.matches ? `<p class="soft">Как в конце инструкции. Нажмите на деталь, когда нашли одну. Наведите мышку, чтобы узнать, где она лежит.</p>${rows.length ? `<div class="book">${byColor(rows).map(p => tile(p, p.have, p.qty)).join('')}</div>` : ''}`
         : `<div>${rows.map(p => (p.drawer !== last ? from(last = p.drawer) : '') + partRow(p, p.have, p.qty)).join('')}</div>`}</section>`
-      : `<p>${s.status === 'built' ? 'Детали этого набора не ищем: они уже в сборке.' : 'Детали этого набора остаются в комоде, если они не нужны другим.'}</p>`}
+      : `<p>${s.status === 'built' ? 'Детали этого набора не ищем: они уже в сборке.' : s.status === 'gone' ? 'Набор остаётся в списке на память. Его детали не ищем и в комоде не ждём. <a href="#money">Записать, продан он или отдан</a>' : 'Детали этого набора остаются в комоде, если они не нужны другим.'}</p>`}
     <button class="link bad" data-act="remove" data-num="${esc(num)}">Удалить набор из списка</button>`
 }
 const stepper = (k, val, max, label) => `<div class="step"><button data-act="step" data-k="${k}" data-n="-1" ${val ? '' : 'disabled'} aria-label="Убрать одну">−</button><output>${label}</output><button data-act="step" data-k="${k}" data-n="1" ${val < max ? '' : 'disabled'} aria-label="Добавить одну">+</button></div>`
 
+// ------------------------------------------------ деньги
+
+const CURRENCY = ['', '₽', '€', '$', '£', 'zł', 'Kč', 'Ft', 'lei', '₴', 'Br', '₸', '₾', '₪']
+const cash = n => (n / 100).toLocaleString('ru', { minimumFractionDigits: n % 100 ? 2 : 0, maximumFractionDigits: 2 }) + (currency && '\u00a0' + esc(currency))
+const typedCash = n => n == null ? '' : (n / 100).toFixed(n % 100 ? 2 : 0).replace('.', ',')
+function totals() {
+  const sum = (list, k) => list.reduce((n, s) => n + s[k], 0), known = sets.filter(s => s.paid != null), gone = sets.filter(s => s.status === 'gone' && s.sold != null)
+  const paid = sum(known, 'paid'), sold = sum(gone, 'sold'), free = gone.filter(s => !s.sold).length
+  return `<div><small>Потрачено на наборы</small><b>${cash(paid)}</b></div>${sold ? `<div><small>Вернули продажей</small><b>${cash(sold)}</b></div><div><small>${paid < sold ? 'Заработали' : 'Вышло в итоге'}</small><b>${cash(Math.abs(paid - sold))}</b></div>` : ''}
+    <p class="soft">Цена записана у ${known.length} из ${sets.length} ${plural(sets.length, 'набора', 'наборов', 'наборов')}.${free ? ` Отдали бесплатно: ${free}.` : ''}</p>`
+}
+const cashField = (s, k, label) => `<label>${label}<input data-money="${k}" data-num="${esc(s.set_num)}" value="${typedCash(s[k])}" inputmode="decimal" autocomplete="off" placeholder="0,00" enterkeyhint="done" aria-label="${label}: ${esc(s.name)}"></label>`
+const costRow = s => `<div class="cost">${setImg(s) || pic()}<div><a href="#set/${esc(s.set_num)}"><b>${esc(s.name)}</b></a><small>${setNo(s)}, ${pcs(s.total)}</small></div>${cashField(s, 'paid', 'Купили за')}
+  <div class="fate">${s.status !== 'gone' ? `<button class="link" data-act="status" data-num="${esc(s.set_num)}" data-status="gone">Продали или отдали</button>`
+    : `${s.sold === 0 ? '<b>Отдали бесплатно</b>' : cashField(s, 'sold', 'Продали за')}<div><button class="link" data-act="sale" data-num="${esc(s.set_num)}" data-value="${s.sold === 0 ? '' : '0'}">${s.sold === 0 ? 'Нет, продали' : 'Отдали бесплатно'}</button><button class="link" data-act="status" data-num="${esc(s.set_num)}" data-status="need">Набор у нас</button></div>`}</div></div>`
+function moneyView() {
+  if (!sets.length) return '<h1>Деньги</h1><p>Сначала внесите наборы, потом запишете, сколько они стоили.</p><a class="btn go" href="#sets">Внести наборы</a>'
+  const groups = {}
+  for (const s of sets) (groups[s.series || 'Без серии'] ||= []).push(s)
+  return `<h1>Деньги</h1><section class="block"><div class="totals" id="totals" aria-live="polite">${totals()}</div><label class="currency">Валюта <select id="currency">${CURRENCY.map(c => `<option value="${c}" ${c === currency ? 'selected' : ''}>${c || 'без значка'}</option>`).join('')}</select></label></section>
+    ${Object.entries(groups).sort(([a, x], [b, y]) => y.length - x.length || a.localeCompare(b)).map(([t, list]) => `<section class="block"><h2>${esc(t)}</h2><div>${list.map(costRow).join('')}</div></section>`).join('')}`
+}
+addEventListener('change', async e => {
+  const i = e.target, { money: field, num } = i.dataset
+  try {
+    if (i.id === 'currency') { await api('/api/currency', { value: i.value }); currency = i.value; $('#totals').innerHTML = totals() }
+    if (!field) return
+    saving = api('/api/money', { num, field, value: i.value })
+    const { value } = await saving
+    sets.find(s => s.set_num === num)[field] = value; i.value = typedCash(value); i.removeAttribute('aria-invalid'); say('')
+    if ($('#totals')) $('#totals').innerHTML = totals()
+  } catch (err) { if (field) i.setAttribute('aria-invalid', 'true'); say(err.message) }
+})
+
 // ------------------------------------------------ шкаф
 
 const guide = open => `<details class="block" data-keep="guide" ${open ? 'open' : ''}><summary><h2>Как разобрать большую коробку</h2></summary><ol>
-  <li>Внесите все наборы. Собранные отметьте «Собран», лишние — «Не собираем».</li>
+  <li>Внесите все наборы. Собранные отметьте «Собран», лишние — «Не собираем», а те, которых больше нет, — «Был у нас».</li>
   <li>Выньте из кучи всё большое, она сразу станет меньше.</li>
   <li>Отделите Техник от обычного Лего.</li>
   <li>Разложите детали по видам, а не по цвету: в каком отделении что лежит, нарисовано на вкладке «Шкаф». Непонятную деталь сфотографируйте, я покажу её место.</li>
@@ -584,9 +643,9 @@ function drawerDialog(k) {
 
 function liveView() {
   if (!sets.length) return '<h1>Сначала внесите свои наборы</h1><a class="btn go" href="#sets">Внести наборы</a>'
-  if (navigator.mediaDevices) return '<h1>Покажите одну деталь</h1><div class="cam"><video id="cam" playsinline muted autoplay></video><i id="frame" hidden></i></div><div id="live"></div><form class="block" data-act="live-number"><label for="livenum">Знаете номер? Он мелко выбит на самой детали</label><div class="field"><input id="livenum" inputmode="numeric" autocomplete="off" placeholder="3023" enterkeyhint="search"><button class="btn">Найти</button></div></form>'
-  if (!secure) return '<h1>Живая камера</h1><p class="bad">Защищённый адрес на компьютере не запустился. Причина написана в чёрном окне программы.</p>'
-  return `<h1>Живая камера</h1><p>Телефон включает камеру только на защищённом адресе. Его сделала сама программа, поэтому один раз телефон предупредит, что не знает его.</p>
+  if (navigator.mediaDevices) return ways(true) + '<h1>Покажите одну деталь</h1><div class="cam"><video id="cam" playsinline muted autoplay></video><i id="frame" hidden></i></div><div id="live"></div><form class="block" data-act="live-number"><label for="livenum">Знаете номер? Он мелко выбит на самой детали</label><div class="field"><input id="livenum" inputmode="numeric" autocomplete="off" placeholder="3023" enterkeyhint="search"><button class="btn">Найти</button></div></form>'
+  if (!secure) return ways(true) + '<h1>Живая камера</h1><p class="bad">Защищённый адрес на компьютере не запустился. Причина написана в чёрном окне программы.</p>'
+  return `${ways(true)}<h1>Живая камера</h1><p>Телефон включает камеру только на защищённом адресе. Его сделала сама программа, поэтому один раз телефон предупредит, что не знает его.</p>
     <ol><li>Нажмите кнопку ниже.</li><li>На предупреждении нажмите «Подробнее» или «Дополнительно», потом «Перейти на сайт».</li><li>Разрешите доступ к камере.</li></ol>
     <a class="btn go" href="https://${esc(location.hostname)}:${secure}/#live">Открыть камеру</a>
     <p class="soft">Соглашайтесь, только если в адресе ${esc(location.hostname)}: это ваш компьютер.</p>`
@@ -668,12 +727,12 @@ function draw() {
   if (tab === 'live' && $('#cam')) return drawLive()  // видео не пересоздаём, иначе оно моргает
   if ($('.range')) place = { y: scrollY, x: Object.fromEntries([...document.querySelectorAll('.shelf')].map(s => [s.parentElement.dataset.series, s.scrollLeft])) }
   for (const d of document.querySelectorAll('details[data-keep]')) unfolded[d.open ? 'add' : 'delete'](d.dataset.keep)
-  $('#view').innerHTML = tab === 'sets' ? setsView() : tab === 'set' ? setView(decodeURIComponent(num)) : tab === 'closet' ? closetView() : tab === 'shots' ? shotsView() : tab === 'live' ? liveView() : sortView()
+  $('#view').innerHTML = tab === 'sets' ? setsView() : tab === 'set' ? setView(decodeURIComponent(num)) : tab === 'closet' ? closetView() : tab === 'shots' ? shotsView() : tab === 'money' ? moneyView() : tab === 'live' ? liveView() : sortView()
   if (tab === 'closet' && opened !== null) drawerDialog(opened)
   document.body.classList.toggle('showcase', tab === 'sets')
   document.querySelectorAll('.shelf').forEach(s => { s.scrollLeft = place.x[s.parentElement.dataset.series] || 0 })
   unfolded.forEach(i => $(`details[data-keep="${i}"]`)?.setAttribute('open', ''))
-  document.querySelectorAll('.tabs a').forEach(a => a.hash.slice(1) === (tab === 'set' ? 'sets' : tab) ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'))
+  document.querySelectorAll('.tabs a').forEach(a => a.hash.slice(1) === (tab === 'set' ? 'sets' : tab === 'live' ? 'sort' : tab) ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'))
   if (tab === 'sort') history.replaceState(null, '', '#sort' + (shot?.id ? '/' + shot.id : ''))  // обновили страницу — откроется то же фото
   const camera = tab === 'sort' && sets.length > 0
   $('#shoot').hidden = !camera; document.body.classList.toggle('shooting', camera)
@@ -699,7 +758,7 @@ async function open() {
     if ($('#cam') && !cam) startCam()
   } catch (e) { $('#shoot').hidden = true; $('#view').innerHTML = `<p class="bad" role="alert">${esc(e.message)}</p><button class="btn" data-act="reload">Попробовать ещё раз</button>` }
 }
-const refresh = async () => { const num = location.hash.split('/')[1]; await loadSets(); if (num) setParts = await api('/api/set?num=' + num); else shelf = await api('/api/closet'); draw() }
+const refresh = async () => { await saving?.catch(() => {}); const num = location.hash.split('/')[1]; await loadSets(); if (num) setParts = await api('/api/set?num=' + num); else shelf = await api('/api/closet'); draw() }
 
 const act = {
   camera: () => $('#camera').click(),
@@ -779,7 +838,8 @@ const act = {
   async sorting(d) { await api('/api/sorting', { byset: d.n === '1' }); await loadSets(); if (shot?.parts) await assign(shot.parts); draw() },
   filter: () => { onlyMissing = !onlyMissing; draw() },
   async status(d) { await api('/api/status', { num: d.num, status: d.status }); await refresh() },
-  async remove(d) { const s = sets.find(s => s.set_num === d.num); if (confirm(`Удалить «${s.name}»? Отметки о найденных деталях (${s.have}) пропадут.`)) { await api('/api/remove', { num: d.num }); location.hash = '#sets' } },
+  async sale(d) { await saving?.catch(() => {}); await api('/api/money', { num: d.num, field: 'sold', value: d.value }); await refresh() },
+  async remove(d) { const s = sets.find(s => s.set_num === d.num); if (confirm(`Удалить «${s.name}»? Отметки о найденных деталях (${s.have}) и цена пропадут. Чтобы помнить набор, нажмите «Был у нас».`)) { await api('/api/remove', { num: d.num }); location.hash = '#sets' } },
   drawer: d => drawerDialog(+d.k),
   carry(d) { opened = null; $('#fix').close(); moving = +d.k; draw(); scrollTo(0, 0) },
   stay() { moving = null; draw() },

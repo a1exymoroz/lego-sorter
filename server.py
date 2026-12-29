@@ -44,6 +44,9 @@ create table if not exists shapes(part_num text not null, source text not null, 
     primary key(part_num, source));
 create table if not exists shots(id integer primary key, state text not null);
 create table if not exists cabinet(slot integer primary key, drawer int not null);
+create table if not exists gone(set_num text primary key);
+create table if not exists money(set_num text primary key, paid int check(paid >= 0), sold int check(sold >= 0));
+create table if not exists settings(name text primary key, value text not null);
 """
 
 # Отделения: по форме и размеру, а не по цвету. Красную пластину среди пластин видно сразу, а нужную форму в куче красного — нет.
@@ -303,7 +306,9 @@ def list_sets(con):
         (select theme_id from rb.sets r where r.set_num = s.set_num) theme
         from sets s left join need using(set_num) group by set_num order by box"""
     )
-    return [r | {"series": series(themes, r["theme"])} for r in dicts(rows)]
+    gone = {n for n, in con.execute("select set_num from gone")}
+    money = {n: {"paid": paid, "sold": sold} for n, paid, sold in con.execute("select * from money")}
+    return [r | {"series": series(themes, r["theme"])} | money.get(r["set_num"], {"paid": None, "sold": None}) | ({"status": "gone"} if r["set_num"] in gone else {}) for r in dicts(rows)]
 
 
 def describe(con, rows):
@@ -560,13 +565,48 @@ def find(jpeg):
     return img, vision.find_parts(img)
 
 
+def set_status(con, num, status):
+    """«Был у нас» (gone): набор помним, но деталей у нас нет. В sets он как собранный: его детали не ищем и в шкаф не ждём."""
+    con.execute("update sets set status = ? where set_num = ?", ("built" if status == "gone" else status, num))
+    con.execute("delete from gone where set_num = ?", (num,))
+    if status == "gone":
+        con.execute("insert into gone select set_num from sets where set_num = ?", (num,))
+
+
+def set_money(con, num, field, text):
+    """Сколько заплатили (paid) или выручили (sold), в копейках. Пусто — не знаем, 0 в sold — отдали бесплатно."""
+    if field not in ("paid", "sold"):
+        raise Oops("Не понимаю, что записать")
+    m = re.fullmatch(r"(\d{1,7})(?:[.,](\d{1,2}))?|", re.sub(r"\s", "", text), re.ASCII)
+    if not m:
+        raise Oops("Напишите сумму цифрами, например 199,99")
+    value = int(m[1]) * 100 + int((m[2] or "0").ljust(2, "0")) if m[1] else None
+    con.execute("insert or ignore into money(set_num) select set_num from sets where set_num = ?", (num,))
+    con.execute(f"update money set {field} = ? where set_num = ?", (value, num))
+    return {"value": value}
+
+
+def currency(con):
+    return (con.execute("select value from settings where name = 'currency'").fetchone() or [""])[0]
+
+
+def ours(con):
+    """Детали, которые могут попасться в коробке: всех наборов, кроме бывших."""
+    return con.execute(
+        """select part_num, color_id, min(img) img, name from need join rb.parts using(part_num)
+        where set_num not in (select set_num from gone) group by 1, 2"""
+    ).fetchall()
+
+
 def rate(con, found):
     """Детали наших наборов и насколько каждая найденная на них похожа."""
     import numpy as np
     import vision
 
     pos, owner, rows, tones, tune = gallery
-    pairs = [r for r in con.execute("select part_num, color_id, min(img) img, name from need join rb.parts using(part_num) group by 1, 2") if r["part_num"] in pos]
+    pairs = [r for r in ours(con) if r["part_num"] in pos]
+    if not pairs:
+        raise Oops("Все наборы отмечены «Был у нас», узнавать нечего")
     shape_i = np.array([pos[r["part_num"]] for r in pairs])
     colors = np.stack([tones[r["color_id"]] for r in pairs])
     prints, labs = tune(vision.fingerprints([f["square"] for f in found]), np.stack([f["lab"] for f in found]))
@@ -885,7 +925,7 @@ def api(method, path, query, body):
             if method == "GET":
                 if path == "/api/sets":
                     slots = cabinet(con)
-                    return {"sets": list_sets(con), "progress": progress, "drawers": [{"name": d[0], "slot": slots.index(i)} for i, d in enumerate(DRAWERS)], "byset": by_set(con), "claude": bool(shutil.which("claude")), "secure": secure_port}
+                    return {"sets": list_sets(con), "progress": progress, "drawers": [{"name": d[0], "slot": slots.index(i)} for i, d in enumerate(DRAWERS)], "byset": by_set(con), "currency": currency(con), "claude": bool(shutil.which("claude")), "secure": secure_port}
                 if path == "/api/set":
                     return booklet_numbers(con, query["num"], set_parts(con, query["num"]))
                 if path == "/api/shots":
@@ -921,11 +961,18 @@ def api(method, path, query, body):
                         threading.Thread(target=index_shapes, daemon=True).start()
                     return out
                 if path == "/api/status":
-                    con.execute("update sets set status = ? where set_num = ?", (data["status"], data["num"]))
+                    set_status(con, data["num"], data["status"])
+                    return {}
+                if path == "/api/money":
+                    return set_money(con, data["num"], data["field"], data["value"])
+                if path == "/api/currency":
+                    con.execute("insert or replace into settings values('currency', ?)", (str(data["value"])[:3],))
                     return {}
                 if path == "/api/remove":
                     con.execute("delete from need where set_num = ?", (data["num"],))
                     con.execute("delete from sets where set_num = ?", (data["num"],))
+                    con.execute("delete from gone where set_num = ?", (data["num"],))
+                    con.execute("delete from money where set_num = ?", (data["num"],))
                     return {}
                 if path == "/api/shot":
                     save_state(con, data)
