@@ -11,7 +11,7 @@ The interface is in Russian.
 - Suggests a place for each part, either by kind (chest of drawers and small-part trays) or straight into sets.
 - Tracks found and missing parts for every set. On a computer the list looks like the parts page of a paper instruction booklet.
 - Learns from your answers.
-- Keeps a record of what each set cost and what it was sold for, or that it was given away.
+- Keeps a record of what each set cost and what it was sold for, or that it was given away. Amounts are stored in Polish złoty and can be shown in rubles, dollars or euros at the average rate of that year.
 
 ## Getting started
 

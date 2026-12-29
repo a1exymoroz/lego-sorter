@@ -307,8 +307,8 @@ def list_sets(con):
         from sets s left join need using(set_num) group by set_num order by box"""
     )
     gone = {n for n, in con.execute("select set_num from gone")}
-    money = {n: {"paid": paid, "sold": sold} for n, paid, sold in con.execute("select * from money")}
-    return [r | {"series": series(themes, r["theme"])} | money.get(r["set_num"], {"paid": None, "sold": None}) | ({"status": "gone"} if r["set_num"] in gone else {}) for r in dicts(rows)]
+    money = {m.pop("set_num"): m for m in dicts(con.execute("select set_num, paid, sold, about, sold_year from money"))}
+    return [r | {"series": series(themes, r["theme"])} | money.get(r["set_num"], {"paid": None, "sold": None, "about": 0, "sold_year": None}) | ({"status": "gone"} if r["set_num"] in gone else {}) for r in dicts(rows)]
 
 
 def describe(con, rows):
@@ -582,12 +582,29 @@ def set_money(con, num, field, text):
         raise Oops("Напишите сумму цифрами, например 199,99")
     value = int(m[1]) * 100 + int((m[2] or "0").ljust(2, "0")) if m[1] else None
     con.execute("insert or ignore into money(set_num) select set_num from sets where set_num = ?", (num,))
-    con.execute(f"update money set {field} = ? where set_num = ?", (value, num))
-    return {"value": value}
+    if field == "paid":
+        con.execute("update money set paid = ?, about = 0 where set_num = ?", (value, num))
+    else:  # год продажи нужен для курса; поправили сумму позже, год остаётся прежним
+        year = time.localtime().tm_year
+        con.execute("update money set sold = ?1, sold_year = iif(?1 is null, null, coalesce(sold_year, ?2)) where set_num = ?3", (value, year, num))
+    return dict(con.execute("select paid, sold, about, sold_year from money where set_num = ?", (num,)).fetchone() or {})
+
+
+# Сколько злотых стоила единица валюты в среднем за год: евро и доллар по НБП, рубль по Банку России.
+# shortcut: новый год дописывать руками, до тех пор берётся последний известный
+RATES = {
+    2015: (4.1843, 3.7730, 0.06160), 2016: (4.3637, 3.9435, 0.05896), 2017: (4.2583, 3.7782, 0.06442),
+    2018: (4.2617, 3.6117, 0.05752), 2019: (4.2988, 3.8399, 0.05944), 2020: (4.4449, 3.8978, 0.05369),
+    2021: (4.5670, 3.8647, 0.05242), 2022: (4.6876, 4.4615, 0.06473), 2023: (4.5437, 4.2030, 0.04873),
+    2024: (4.3065, 3.9799, 0.04296), 2025: (4.2402, 3.7588, 0.04512), 2026: (4.3061, 3.7579, 0.04735),
+}
+CURRENCY = ("zł", "₽", "$", "€")
 
 
 def currency(con):
-    return (con.execute("select value from settings where name = 'currency'").fetchone() or [""])[0]
+    """Чем показывать суммы. Хранятся они всегда в злотых."""
+    value = (con.execute("select value from settings where name = 'currency'").fetchone() or [""])[0]
+    return value if value in CURRENCY else "zł"
 
 
 def ours(con):
@@ -925,7 +942,7 @@ def api(method, path, query, body):
             if method == "GET":
                 if path == "/api/sets":
                     slots = cabinet(con)
-                    return {"sets": list_sets(con), "progress": progress, "drawers": [{"name": d[0], "slot": slots.index(i)} for i, d in enumerate(DRAWERS)], "byset": by_set(con), "currency": currency(con), "claude": bool(shutil.which("claude")), "secure": secure_port}
+                    return {"sets": list_sets(con), "progress": progress, "drawers": [{"name": d[0], "slot": slots.index(i)} for i, d in enumerate(DRAWERS)], "byset": by_set(con), "currency": currency(con), "rates": {y: {"€": e, "$": d, "₽": r} for y, (e, d, r) in RATES.items()}, "claude": bool(shutil.which("claude")), "secure": secure_port}
                 if path == "/api/set":
                     return booklet_numbers(con, query["num"], set_parts(con, query["num"]))
                 if path == "/api/shots":
@@ -966,7 +983,9 @@ def api(method, path, query, body):
                 if path == "/api/money":
                     return set_money(con, data["num"], data["field"], data["value"])
                 if path == "/api/currency":
-                    con.execute("insert or replace into settings values('currency', ?)", (str(data["value"])[:3],))
+                    if data["value"] not in CURRENCY:
+                        raise Oops("Такой валюты нет")
+                    con.execute("insert or replace into settings values('currency', ?)", (data["value"],))
                     return {}
                 if path == "/api/remove":
                     con.execute("delete from need where set_num = ?", (data["num"],))
@@ -1142,6 +1161,10 @@ def start():
     get_catalog()
     con = db()
     con.executescript(SCHEMA)
+    have = {c["name"] for c in con.execute("pragma main.table_info(money)")}
+    for name, kind in (("about", "int not null default 0"), ("sold_year", "int")):  # about: цену покупки прикинули по каталогу
+        if name not in have:
+            con.execute(f"alter table money add column {name} {kind}")
     con.close()
 
 

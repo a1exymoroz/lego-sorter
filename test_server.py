@@ -110,9 +110,15 @@ assert not server.where(con, [{"part_num": "973", "color_id": 0}])[0]
 server.set_status(con, "100-1", "need")
 assert status() == "need" and torso() and have == [tuple(r) for r in con.execute("select * from need order by 1, 2, 3")]
 # деньги: копейки не теряются, пусто — «не знаем», ноль — «отдали бесплатно», ерунду не записываем
-cents = [server.set_money(con, "100-1", "paid", t)["value"] for t in ("199,99", "1 234.5", "0", "", "80")]
+cents = [server.set_money(con, "100-1", "paid", t)["paid"] for t in ("199,99", "1 234.5", "0", "", "80")]
 assert cents == [19999, 123450, 0, None, 8000], cents
+con.execute("update money set about = 1")
+assert server.set_money(con, "100-1", "sold", "0") == {"paid": 8000, "sold": 0, "about": 1, "sold_year": server.time.localtime().tm_year}
+con.execute("update money set sold_year = 2020")
+assert server.set_money(con, "100-1", "sold", "25")["sold_year"] == 2020, "поправили сумму, год продажи прежний"
+assert server.set_money(con, "100-1", "sold", "")["sold_year"] is None
 server.set_money(con, "100-1", "sold", "0")
+assert server.set_money(con, "100-1", "paid", "80")["about"] == 0, "вписали свою цену, она уже не примерная"
 for bad in ("-5", "12,345", "дорого", "99999999"):
     try:
         server.set_money(con, "100-1", "paid", bad)

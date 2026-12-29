@@ -204,7 +204,10 @@ body.showcase { background: linear-gradient(#e6f8ff, #e6eefd 50vh) fixed; }
 .totals small { display: block; }
 .totals b { font-size: 28px; line-height: 1.2; font-variant-numeric: tabular-nums; }
 .totals p { flex-basis: 100%; }
-.currency select { font: inherit; min-height: 44px; margin-left: 8px; padding: 0 10px; border: 2px solid var(--line); border-radius: 10px; background: #fff; color: inherit; }
+.choice.cur { grid-template-columns: repeat(4, minmax(0, 1fr)); max-width: 360px; margin-bottom: 16px; }
+.choice.cur button { font-size: 18px; }
+.cost .sum { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.cost .fate .sum { order: 1; display: block; }
 .cost { display: grid; grid-template-columns: 60px minmax(0, 1fr) 116px; gap: 8px 12px; align-items: center; padding: 12px 0; border-top: 1px solid var(--line); }
 .cost > img, .cost > .noimg { width: 60px; height: 56px; object-fit: contain; }
 .cost > div > a { text-decoration: none; overflow-wrap: anywhere; }
@@ -311,7 +314,7 @@ const spot = i => ['Нижний ящик, левая половина', 'Ниж
 const link = v => `<a class="num" href="https://rebrickable.com/parts/${encodeURIComponent(v.part_num)}/" target="_blank" rel="noreferrer" title="Рассмотреть деталь в каталоге">${esc(v.number)}</a>`
 const pic = (url, alt = '') => url ? `<img src="${esc(url)}" alt="${esc(alt)}" loading="lazy">` : '<span class="noimg">нет фото</span>'
 
-let sets = [], drawers = [], shelf = [], progress = {}, claude = false, shot = null, setParts = [], onlyMissing = true, found = [], shots = [], secure = 0, cam = null, byset = false, currency = '', saving = null
+let sets = [], drawers = [], shelf = [], progress = {}, claude = false, shot = null, setParts = [], onlyMissing = true, found = [], shots = [], secure = 0, cam = null, byset = false, currency = 'zł', rates = {}, saving = null
 
 async function api(path, body) {
   const raw = body instanceof Blob
@@ -327,7 +330,7 @@ function say(text) { $('#say').textContent = text; clearTimeout(sayTimer); sayTi
 
 let polling
 async function loadSets() {
-  ({ sets, progress, drawers, claude, secure, byset, currency } = await api('/api/sets'))
+  ({ sets, progress, drawers, claude, secure, byset, currency, rates } = await api('/api/sets'))
   clearTimeout(polling)
   if (progress.done < progress.total) polling = setTimeout(async () => { await loadSets(); if (!shot && !location.hash.startsWith('#set/') && !document.activeElement?.matches('textarea, input')) draw() }, 2500)
 }
@@ -559,36 +562,45 @@ const stepper = (k, val, max, label) => `<div class="step"><button data-act="ste
 
 // ------------------------------------------------ деньги
 
-const CURRENCY = ['', '₽', '€', '$', '£', 'zł', 'Kč', 'Ft', 'lei', '₴', 'Br', '₸', '₾', '₪']
-const cash = n => (n / 100).toLocaleString('ru', { minimumFractionDigits: n % 100 ? 2 : 0, maximumFractionDigits: 2 }) + (currency && '\u00a0' + esc(currency))
+// суммы хранятся в злотых, остальное показываем по среднему курсу года: покупки — года выхода набора, продажи — года продажи
+const inCur = (n, year) => {
+  if (currency === 'zł') return n
+  const years = Object.keys(rates), last = Math.max(...years), first = Math.min(...years)
+  return n / rates[Math.min(last, Math.max(first, year || last))][currency]
+}
+const cash = n => { const whole = currency === '₽' || Math.round(n) % 100 === 0; return (n / 100).toLocaleString('ru', { minimumFractionDigits: whole ? 0 : 2, maximumFractionDigits: whole ? 0 : 2 }) + '\u00a0' + currency }
+const money = (s, k) => inCur(s[k], k === 'paid' ? s.year : s.sold_year)
 const typedCash = n => n == null ? '' : (n / 100).toFixed(n % 100 ? 2 : 0).replace('.', ',')
 function totals() {
-  const sum = (list, k) => list.reduce((n, s) => n + s[k], 0), known = sets.filter(s => s.paid != null), gone = sets.filter(s => s.status === 'gone' && s.sold != null)
-  const paid = sum(known, 'paid'), sold = sum(gone, 'sold'), free = gone.filter(s => !s.sold).length
-  return `<div><small>Потрачено на наборы</small><b>${cash(paid)}</b></div>${sold ? `<div><small>Вернули продажей</small><b>${cash(sold)}</b></div><div><small>${paid < sold ? 'Заработали' : 'Вышло в итоге'}</small><b>${cash(Math.abs(paid - sold))}</b></div>` : ''}
-    <p class="soft">Цена записана у ${known.length} из ${sets.length} ${plural(sets.length, 'набора', 'наборов', 'наборов')}.${free ? ` Отдали бесплатно: ${free}.` : ''}</p>`
+  const sum = (list, k) => list.reduce((n, s) => n + money(s, k), 0), known = sets.filter(s => s.paid != null), gone = sets.filter(s => s.status === 'gone' && s.sold != null)
+  const paid = sum(known, 'paid'), sold = sum(gone, 'sold'), free = gone.filter(s => !s.sold).length, about = known.filter(s => s.about).length
+  return `<div><small>Потрачено на наборы</small><b>${about ? '≈\u00a0' : ''}${cash(paid)}</b></div>${sold ? `<div><small>Вернули продажей</small><b>${cash(sold)}</b></div><div><small>${paid < sold ? 'Заработали' : 'Вышло в итоге'}</small><b>${about ? '≈\u00a0' : ''}${cash(Math.abs(paid - sold))}</b></div>` : ''}
+    <p class="soft">Цена записана у ${known.length} из ${sets.length} ${plural(sets.length, 'набора', 'наборов', 'наборов')}.${about ? ` Примерных цен: ${about}, они взяты из каталога. Впишите свою, и пометка пропадёт.` : ''}${free ? ` Отдали бесплатно: ${free}.` : ''}</p>`
 }
-const cashField = (s, k, label) => `<label>${label}<input data-money="${k}" data-num="${esc(s.set_num)}" value="${typedCash(s[k])}" inputmode="decimal" autocomplete="off" placeholder="0,00" enterkeyhint="done" aria-label="${label}: ${esc(s.name)}"></label>`
-const costRow = s => `<div class="cost">${setImg(s) || pic()}<div><a href="#set/${esc(s.set_num)}"><b>${esc(s.name)}</b></a><small>${setNo(s)}, ${pcs(s.total)}</small></div>${cashField(s, 'paid', 'Купили за')}
+const paidLabel = s => s.about ? 'Примерно' : 'Купили за'
+const cashField = (s, k, label) => currency !== 'zł' ? `<div class="sum"><small>${label}</small><b>${s[k] == null ? '—' : cash(money(s, k))}</b></div>`
+  : `<label><span>${label}</span><input data-money="${k}" data-num="${esc(s.set_num)}" value="${typedCash(s[k])}" inputmode="decimal" autocomplete="off" placeholder="0,00" enterkeyhint="done" aria-label="${k === 'paid' ? 'Купили за' : label}, злотых: ${esc(s.name)}"></label>`
+const costRow = s => `<div class="cost">${setImg(s) || pic()}<div><a href="#set/${esc(s.set_num)}"><b>${esc(s.name)}</b></a><small>${setNo(s)}, ${pcs(s.total)}</small></div>${cashField(s, 'paid', paidLabel(s))}
   <div class="fate">${s.status !== 'gone' ? `<button class="link" data-act="status" data-num="${esc(s.set_num)}" data-status="gone">Продали или отдали</button>`
     : `${s.sold === 0 ? '<b>Отдали бесплатно</b>' : cashField(s, 'sold', 'Продали за')}<div><button class="link" data-act="sale" data-num="${esc(s.set_num)}" data-value="${s.sold === 0 ? '' : '0'}">${s.sold === 0 ? 'Нет, продали' : 'Отдали бесплатно'}</button><button class="link" data-act="status" data-num="${esc(s.set_num)}" data-status="need">Набор у нас</button></div>`}</div></div>`
 function moneyView() {
   if (!sets.length) return '<h1>Деньги</h1><p>Сначала внесите наборы, потом запишете, сколько они стоили.</p><a class="btn go" href="#sets">Внести наборы</a>'
   const groups = {}
   for (const s of sets) (groups[s.series || 'Без серии'] ||= []).push(s)
-  return `<h1>Деньги</h1><section class="block"><div class="totals" id="totals" aria-live="polite">${totals()}</div><label class="currency">Валюта <select id="currency">${CURRENCY.map(c => `<option value="${c}" ${c === currency ? 'selected' : ''}>${c || 'без значка'}</option>`).join('')}</select></label></section>
+  return `<h1>Деньги</h1><section class="block"><div class="choice cur" role="group" aria-label="Валюта">${[['zł', 'злотые'], ['₽', 'рубли'], ['$', 'доллары'], ['€', 'евро']].map(([c, name]) => `<button data-act="currency" data-value="${c}" aria-label="${name}" aria-pressed="${c === currency}">${c}</button>`).join('')}</div>
+    <div class="totals" id="totals" aria-live="polite">${totals()}</div>${currency === 'zł' ? '' : '<p class="soft">Пересчитано из злотых по среднему курсу того года: покупка — года выхода набора, продажа — года продажи. Вписывать суммы можно в злотых.</p>'}</section>
     ${Object.entries(groups).sort(([a, x], [b, y]) => y.length - x.length || a.localeCompare(b)).map(([t, list]) => `<section class="block"><h2>${esc(t)}</h2><div>${list.map(costRow).join('')}</div></section>`).join('')}`
 }
 addEventListener('change', async e => {
   const i = e.target, { money: field, num } = i.dataset
+  if (!field) return
   try {
-    if (i.id === 'currency') { await api('/api/currency', { value: i.value }); currency = i.value; $('#totals').innerHTML = totals() }
-    if (!field) return
     saving = api('/api/money', { num, field, value: i.value })
-    const { value } = await saving
-    sets.find(s => s.set_num === num)[field] = value; i.value = typedCash(value); i.removeAttribute('aria-invalid'); say('')
+    const s = sets.find(s => s.set_num === num)
+    Object.assign(s, await saving); i.value = typedCash(s[field]); i.removeAttribute('aria-invalid'); say('')
+    if (field === 'paid') i.previousElementSibling.textContent = paidLabel(s)
     if ($('#totals')) $('#totals').innerHTML = totals()
-  } catch (err) { if (field) i.setAttribute('aria-invalid', 'true'); say(err.message) }
+  } catch (err) { i.setAttribute('aria-invalid', 'true'); say(err.message) }
 })
 
 // ------------------------------------------------ шкаф
@@ -838,6 +850,7 @@ const act = {
   async sorting(d) { await api('/api/sorting', { byset: d.n === '1' }); await loadSets(); if (shot?.parts) await assign(shot.parts); draw() },
   filter: () => { onlyMissing = !onlyMissing; draw() },
   async status(d) { await api('/api/status', { num: d.num, status: d.status }); await refresh() },
+  async currency(d) { await saving?.catch(() => {}); await api('/api/currency', { value: d.value }); await refresh() },
   async sale(d) { await saving?.catch(() => {}); await api('/api/money', { num: d.num, field: 'sold', value: d.value }); await refresh() },
   async remove(d) { const s = sets.find(s => s.set_num === d.num); if (confirm(`Удалить «${s.name}»? Отметки о найденных деталях (${s.have}) и цена пропадут. Чтобы помнить набор, нажмите «Был у нас».`)) { await api('/api/remove', { num: d.num }); location.hash = '#sets' } },
   drawer: d => drawerDialog(+d.k),
