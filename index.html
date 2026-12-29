@@ -1,0 +1,806 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#ffffff">
+<title>Лего-сортировщик</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><path fill='%23ffd23f' d='M2 11h28v17H2zM6 6h8v5H6zm12 0h8v5h-8z'/></svg>">
+<style>
+:root { --ink: #1b2a34; --soft: #56646f; --line: #d3d9de; --page: #eef0f2; --go: #ffd23f; --good: #237841; color-scheme: light; }
+* { box-sizing: border-box; margin: 0; }
+[hidden] { display: none !important; }
+body { font: 17px/1.4 system-ui, sans-serif; color: var(--ink); background: var(--page); padding-bottom: calc(76px + env(safe-area-inset-bottom)); }
+body.shooting { padding-bottom: calc(160px + env(safe-area-inset-bottom)); }
+main { max-width: 620px; margin: 0 auto; padding: 16px 16px 24px; display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); }
+h1 { font-size: 26px; line-height: 1.15; font-weight: 750; text-wrap: balance; }
+h2 { font-size: 19px; line-height: 1.25; font-weight: 700; }
+p, li { text-wrap: pretty; }
+small, .soft { color: var(--soft); font-size: 15px; }
+img { display: block; }
+button, input, textarea { font: inherit; color: inherit; }
+button { cursor: pointer; border: 0; background: none; padding: 0; min-height: 44px; }
+a { color: inherit; }
+:focus-visible { outline: 3px solid #0055bf; outline-offset: 2px; }
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 10px; padding: 10px 18px; border-radius: 10px; background: var(--ink); color: #fff; font-weight: 650; text-decoration: none; }
+.btn.go { background: var(--go); color: var(--ink); }
+.btn.quiet { background: #fff; color: var(--ink); box-shadow: inset 0 0 0 2px var(--line); }
+.btn:disabled { opacity: .5; cursor: default; }
+.link { text-decoration: underline; text-underline-offset: 3px; text-align: left; }
+.block { background: #fff; border-radius: 14px; padding: 14px; display: grid; gap: 12px; grid-template-columns: minmax(0, 1fr); }
+
+/* Куда положить: номер набора. На фото над ним ещё номер самой детали */
+.tag { display: inline-grid; place-items: center; flex: none; min-width: 44px; height: 44px; padding: 0 5px; border-radius: 8px; font-size: 20px; font-weight: 800; line-height: 1; background: var(--c, var(--ink)); color: var(--t, #fff); }
+
+/* Карта ящика: нужное отделение жёлтое */
+.plan { width: auto; height: 60px; flex: none; stroke: none; }
+.plan rect { fill: #667682; }
+.plan .wall { fill: var(--ink); }
+.plan .here { fill: var(--go); }
+.tag .plan { height: 42px; margin: 0 auto 3px; }
+dialog .plan { height: 92px; }
+.from { display: flex; gap: 12px; align-items: center; padding: 16px 0 6px; }
+.places .plan { height: 40px; }
+.answer .plan { height: 80px; justify-self: center; }
+.answer small { display: block; font-weight: 400; }
+
+.tabs { position: fixed; inset: auto 0 0; background: #fff; border-top: 1px solid var(--line); display: flex; justify-content: center; padding-bottom: env(safe-area-inset-bottom); z-index: 2; }
+.tabs a { flex: 0 1 200px; display: grid; justify-items: center; gap: 2px; padding: 9px 4px 8px; font-size: 14px; font-weight: 600; text-decoration: none; color: var(--soft); }
+.tabs a[aria-current] { color: var(--ink); box-shadow: inset 0 4px var(--go); }
+.tabs svg { width: 26px; height: 26px; }
+svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.shoot { position: fixed; inset: auto 0 calc(66px + env(safe-area-inset-bottom)); padding: 12px max(16px, 50% - 294px); display: flex; gap: 10px; background: linear-gradient(transparent, var(--page) 35%); z-index: 1; }
+.shoot .btn { flex: 1; min-height: 60px; font-size: 19px; }
+.shoot .quiet { flex: none; }
+.shoot .quiet span { position: absolute; clip-path: inset(50%); }
+.shoot svg { width: 28px; height: 28px; }
+
+.photo { position: relative; margin-top: 16px; border-radius: 14px; background: #dfe3e7; }  /* место для меток верхнего ряда */
+.photo img { width: 100%; height: auto; border-radius: inherit; }
+.photo button { position: absolute; min-width: 44px; border-radius: 8px; }
+.photo .tag { position: absolute; left: -10px; top: -14px; min-width: 28px; height: 28px; font-size: 16px; padding: 0 5px; box-shadow: 0 0 0 3px #fff, 0 2px 6px 3px rgb(27 42 52 / .35); }
+.photo .edge .tag { left: auto; right: 0; }
+.photo .two { top: -30px; height: auto; padding: 0; overflow: hidden; white-space: nowrap; font-size: 13px; background: #fff; color: var(--ink); justify-items: stretch; text-align: center; }
+.two b, .two i { padding: 4px 6px; font: inherit; }
+.two i { background: var(--c, var(--ink)); color: var(--t, #fff); }
+.photo .ask { background: #fff; color: var(--ink); box-shadow: 0 0 0 3px var(--ink); }
+.tag.done { background: var(--good); color: #fff; }
+
+.group > header { display: flex; align-items: center; gap: 12px; }
+.group > header > div { flex: 1; min-width: 0; }
+.group h2 { overflow-wrap: anywhere; }
+.pieces { display: grid; grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: 10px; padding: 0; list-style: none; }
+.piece { display: grid; gap: 6px; border-radius: 10px; box-shadow: inset 0 0 0 1px var(--line); padding: 8px; align-content: start; }
+.piece button { width: 100%; font-size: 15px; line-height: 1.25; }
+.num { font-weight: 700; display: inline-block; padding: 5px 0; text-underline-offset: 3px; }
+.piece .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.piece img, .variant img { width: 100%; aspect-ratio: 1; object-fit: contain; border-radius: 6px; background: #fff; }
+.piece span { font-size: 14px; line-height: 1.25; }
+.variants { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.guess { padding-top: 14px; border-top: 1px solid var(--line); }
+.guess > img { grid-area: span 2 / span 2; width: 100%; aspect-ratio: 1; object-fit: contain; border-radius: 8px; background: var(--page); }
+.wide { grid-column: 1 / -1; }
+.variant { display: grid; gap: 4px; padding: 5px; border-radius: 8px; box-shadow: inset 0 0 0 1px var(--line); font-size: 13px; line-height: 1.2; align-content: start; justify-items: center; text-align: center; overflow-wrap: anywhere; }
+.variant.other { align-content: center; font-weight: 650; }
+.variant button { width: 100%; }
+.variant:has([aria-pressed=true]) { box-shadow: inset 0 0 0 3px var(--ink); }
+
+.cam { position: relative; aspect-ratio: 1; max-height: 40vh; margin: 0 auto; width: min(100%, 40vh); border-radius: 14px; overflow: hidden; background: var(--ink); }
+.cam video { width: 100%; height: 100%; object-fit: cover; display: block; }
+.cam i { position: absolute; border: 4px solid var(--go); border-radius: 10px; transition: all .2s; }
+#live { display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); }
+.pair2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.answer { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 14px; align-items: center; }
+.answer > img, .answer > .noimg { width: 96px; height: 96px; object-fit: contain; }
+.teach { display: grid; gap: 8px; margin: 10px 0; }
+.teach div { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+.teach img { width: 100%; border-radius: 8px; display: block; }
+.teach p { margin: 0; }
+.setpic { width: 56px; height: 44px; object-fit: contain; flex: none; }
+
+.shots { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
+.shots a { display: grid; gap: 6px; padding: 8px; border-radius: 14px; background: #fff; text-decoration: none; align-content: start; }
+.shots img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 8px; background: var(--page); }
+
+.set { display: grid; grid-template-columns: minmax(72px, auto) 64px minmax(0, 1fr); gap: 12px; align-items: center; text-decoration: none; padding: 10px 0; border-top: 1px solid var(--line); }
+.set:first-of-type { border: 0; }
+.set img, .set .noimg { width: 64px; height: 52px; object-fit: contain; }
+.set b { display: block; line-height: 1.2; overflow-wrap: anywhere; }
+progress { appearance: none; width: 100%; height: 8px; border: 0; border-radius: 4px; background: var(--line); overflow: hidden; display: block; margin-top: 6px; }
+progress::-webkit-progress-bar { background: var(--line); }
+progress::-webkit-progress-value { background: var(--good); }
+progress::-moz-progress-bar { background: var(--good); }
+
+form { display: grid; gap: 8px; }
+.field { display: flex; gap: 8px; }
+.field > :first-child { flex: 1; min-width: 0; padding: 10px 14px; resize: none; border-radius: 10px; border: 2px solid var(--line); background: #fff; }
+.choice { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; background: var(--page); padding: 4px; border-radius: 12px; }
+.two-way { grid-template-columns: 1fr 1fr; background: #fff; }
+.choice button { border-radius: 9px; padding: 6px 4px; font-size: 15px; font-weight: 600; line-height: 1.15; }
+.choice button[aria-pressed=true] { background: var(--ink); color: #fff; }
+.row { display: grid; grid-template-columns: 60px minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 8px 0; border-top: 1px solid var(--line); }
+.row img, .row .noimg { width: 60px; height: 60px; object-fit: contain; }
+.row small { display: block; line-height: 1.25; overflow-wrap: anywhere; }
+.step { display: flex; align-items: center; gap: 4px; }
+.step button { width: 44px; border-radius: 10px; background: var(--page); font-size: 24px; font-weight: 700; line-height: 1; }
+.step button:disabled { opacity: .35; }
+.step output { min-width: 44px; text-align: center; font-weight: 700; font-variant-numeric: tabular-nums; }
+.noimg { display: grid; place-items: center; color: var(--soft); background: var(--page); border-radius: 6px; font-size: 13px; }
+ol { padding-left: 24px; display: grid; gap: 10px; }
+summary { cursor: pointer; font-weight: 650; min-height: 44px; display: flex; align-items: center; gap: 12px; list-style: none; }
+summary::-webkit-details-marker { display: none; }
+summary > div { flex: 1; min-width: 0; font-weight: 400; }
+summary::after { content: ''; flex: none; width: 10px; height: 10px; margin: -5px 6px 0 auto; border: solid var(--soft); border-width: 0 2.5px 2.5px 0; transform: rotate(45deg); }
+details[open] > summary::after { margin-top: 5px; transform: rotate(-135deg); }
+/* Шкаф: берёзовый ящик, внутри перегородки. Белый фон картинок каталога растворяется в дереве */
+/* Витрина наборов как в приложении LEGO: кнопки серий, под ними ряды высоких цветных карточек */
+body.showcase { background: linear-gradient(#e6f8ff, #e6eefd 50vh) fixed; }
+.range { display: grid; gap: 22px 12px; grid-template-columns: repeat(2, minmax(0, 1fr)); margin: 0 -16px; padding: 0 16px; }
+.chips { grid-column: 1 / -1; position: sticky; top: 0; z-index: 1; display: flex; gap: 8px; overflow-x: auto; margin: 0 -16px; padding: 10px 16px; scrollbar-width: none; background: #e6f5fe; }
+.chip { flex: none; display: flex; align-items: center; gap: 8px; min-height: 48px; padding: 0 16px; border: 3px solid #fff; border-radius: 24px; background: #fff; }
+.chip .logo { font-size: 17px; }
+.chip i { font: 700 14px/24px system-ui, sans-serif; min-width: 24px; padding: 0 6px; border-radius: 12px; background: var(--page); text-align: center; }
+.chip[aria-current] { background: linear-gradient(var(--a), var(--b)); }
+.chip[aria-current] i { background: #fff; }
+.logo { font-weight: 900; font-style: italic; text-transform: uppercase; letter-spacing: .02em; line-height: 1.05; color: #fff; -webkit-text-stroke: 5px #14191d; paint-order: stroke fill; }
+.series { grid-column: 1 / -1; min-width: 0; display: grid; gap: 10px; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; scroll-margin-top: 80px; }
+.series.one { grid-column: auto; }
+.series .logo { font-size: 27px; padding: 0 3px; }
+.series.one .logo { font-size: 20px; }
+.shelf { display: flex; gap: 12px; overflow-x: auto; margin: 0 -16px; padding: 0 16px 14px; scroll-padding: 16px; scroll-snap-type: x proximity; scrollbar-width: none; }
+.one .shelf { margin: 0; padding: 0 0 14px; }
+.shelf::-webkit-scrollbar, .chips::-webkit-scrollbar { display: none; }
+.card { flex: none; width: min(42vw, 190px); min-height: 250px; scroll-snap-align: start; display: grid; grid-template-rows: 1fr auto; gap: 10px; padding: 14px 12px; border-radius: 24px; color: #fff; text-decoration: none; background: linear-gradient(var(--a), var(--b)); box-shadow: 0 5px 0 color-mix(in srgb, var(--b), #000 22%), 0 9px 12px rgb(27 42 52 / .22); }
+.one .card { width: 100%; }
+.card img { width: 100%; height: 130px; object-fit: contain; align-self: center; }
+.card img.raw { background: #fff; border-radius: 12px; }
+.card .noimg { align-self: center; }
+.card b { display: block; margin-top: 7px; line-height: 1.2; overflow-wrap: anywhere; }
+.card small { display: block; color: #fff; }
+.card .tag { min-width: 0; height: 28px; padding: 0 8px; font-size: 15px; border-radius: 6px; }
+.card progress { background: rgb(255 255 255 / .35); }
+.card progress::-webkit-progress-bar { background: rgb(255 255 255 / .35); }
+.card progress::-webkit-progress-value { background: var(--go); }
+.card progress::-moz-progress-bar { background: var(--go); }
+.addset > summary { width: fit-content; padding: 0 18px; border-radius: 16px; background: var(--go); box-shadow: 0 4px 0 #d9a900; }
+.addset > summary::after { margin-left: 4px; }
+.addset[open] > form { margin-top: 16px; }
+@media (min-width: 900px) {
+  .range { width: min(1120px, 100vw - 64px); justify-self: center; margin: 0; padding: 0; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 30px 18px; }
+  .shelf, .one .shelf { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 20px 18px; margin: 0; padding: 0; }
+  .one .shelf { grid-template-columns: minmax(0, 1fr); }
+  .card { width: auto; }
+  .chips { position: static; flex-wrap: wrap; background: none; margin: 0; padding: 10px 0; }
+}
+
+/* Детали на компьютере: как страница в конце бумажной инструкции. Найденное отмечено синим карандашом */
+.book { display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 26px 14px; padding: 28px 24px; background: #fae8d7; border-radius: 4px; box-shadow: 0 8px 20px rgb(27 42 52 / .16); }
+.tile { position: relative; display: grid; align-content: start; justify-items: start; }
+.tile > button:first-child { position: relative; display: grid; justify-items: start; width: 100%; padding: 4px; border-radius: 8px; font-weight: 700; line-height: 1.2; text-align: left; }
+.tile > button:first-child:not(:disabled):hover { background: rgb(255 255 255 / .5); }
+.tile img, .tile .noimg { width: 76px; height: 76px; object-fit: contain; margin-bottom: 6px; mix-blend-mode: multiply; filter: brightness(1.12); }
+.tile .num { padding: 0 4px; font-weight: 500; font-size: 15px; text-decoration-color: transparent; }
+.tile .num:hover { text-decoration-color: currentColor; }
+.tile .link { padding: 4px; font-size: 14px; }
+.pencil { position: absolute; left: 4px; top: 0; width: 80px; height: 80px; fill: none; stroke: #3f7d9c; stroke-width: 5; stroke-linecap: round; stroke-linejoin: round; opacity: .75; }
+.pencil text { font: italic 700 40px "Segoe Print", "Bradley Hand", cursive; fill: #2f6f90; stroke: none; }
+.tile .undo { position: absolute; right: 0; top: 0; width: 36px; height: 36px; min-height: 0; border-radius: 50%; background: #fff; font-size: 20px; font-weight: 700; line-height: 1; }
+.from .go { flex: none; margin-left: auto; width: 44px; border-radius: 10px; background: var(--page); font-size: 24px; line-height: 1; }
+.block:is(details):not([open]) { gap: 0; }
+.racks { display: grid; gap: 6px 32px; grid-template-columns: minmax(0, 1fr); }
+.racks .lot.like { opacity: .55; }
+.chest { display: grid; gap: 16px; margin-top: 12px; grid-template-columns: minmax(0, 1fr); }
+.chest .cabinet { width: auto; justify-self: stretch; }
+@media (min-width: 900px) { main:has(.parts, .range) { max-width: min(1152px, 100vw - 32px); } main > .choice, .addset > form { max-width: 620px; } .racks { grid-template-columns: repeat(2, minmax(0, 1fr)); } .racks .book { padding: 18px 16px; } }
+
+.cabinet { display: grid; gap: 14px; }
+.half { display: grid; grid-template-rows: 1fr auto; padding: 8px 6px 0; background: #dcc7a6; border-radius: 4px; box-shadow: 0 8px 20px rgb(27 42 52 / .16); }
+.half small { margin: 6px -6px 0; padding: 7px 8px; font-size: 13px; text-align: center; color: #4d3c22; background: #cdb491; border-top: 2px solid #a98f6c; border-radius: 0 0 4px 4px; }
+.box { display: grid; grid-auto-columns: minmax(0, 1fr); grid-auto-rows: minmax(52px, auto); gap: 5px; padding: 5px; background: #8f7857; border-radius: 3px; }
+.tray { overflow: hidden; grid-auto-rows: minmax(30px, auto); gap: 3px; padding: 10px; background: #f7f8f9; border-radius: 34px; box-shadow: 0 0 0 2px #d9dee2, 0 8px 20px rgb(27 42 52 / .16); }
+.tray .cell { background: #eceff1; border-radius: 6px; box-shadow: inset 0 6px 10px -5px rgb(27 42 52 / .35), inset 4px 0 8px -5px rgb(27 42 52 / .25); }
+.tray .cell:first-child { border-top-left-radius: 24px; }
+.trays p { text-align: center; padding-top: 6px; }
+@media (min-width: 900px) { .cabinet.trays { grid-template-columns: 1fr 1fr; gap: 24px; width: min(920px, 100vw - 64px); } .cabinet { grid-template-columns: 4fr 3fr; gap: 0; width: min(1120px, 100vw - 64px); justify-self: center; } }
+.cell { position: relative; display: grid; grid-template-rows: minmax(0, 1fr) auto; text-align: left; overflow: hidden; border-radius: 2px; background: #eadbc1; box-shadow: inset 0 7px 12px -5px rgb(70 50 25 / .55), inset 5px 0 9px -5px rgb(70 50 25 / .4); }
+.cell[aria-pressed=true] { outline: 4px solid var(--go); outline-offset: -4px; }
+.lot { display: flex; flex-wrap: wrap; align-content: center; justify-content: center; gap: 2px 4px; padding: 4px; }
+.lot img { width: 40px; height: 40px; object-fit: contain; mix-blend-mode: multiply; }
+.cell .lot img { opacity: .65; }
+.cell.full .lot img { opacity: 1; }
+.lot img:nth-child(3n) { transform: rotate(24deg); }
+.lot img:nth-child(3n+1) { transform: rotate(-17deg) translateY(3px); }
+.lot img:nth-child(4n) { transform: rotate(70deg); }
+.lot.like { padding: 0; justify-content: flex-start; gap: 12px; }
+.lot.like img { width: 60px; height: 60px; }
+.plate { display: flex; gap: 6px; align-items: center; margin: 4px; padding: 3px 6px; border-radius: 5px; background: #fff; font-size: 13px; line-height: 1.15; min-height: 32px; }
+.plate > span { min-width: 0; overflow-wrap: anywhere; }
+.plate i { display: block; font-style: normal; font-weight: 700; }
+@media (max-width: 480px) { .cell .lot { padding: 2px; gap: 2px; } .cell .lot img { width: 32px; height: 32px; } .plate { margin: 2px; padding: 3px 4px; font-size: 12px; } }
+.bad { color: #a01205; font-weight: 600; }
+dialog { border: 0; border-radius: 16px 16px 0 0; padding: 16px 16px calc(16px + env(safe-area-inset-bottom)); width: 100%; max-width: 620px; max-height: 88dvh; margin: auto auto 0; color: inherit; }
+dialog.fly[open] { animation: fly .32s cubic-bezier(.2, .9, .3, 1); }
+@keyframes fly { from { transform: translateY(100%); } }
+@media (prefers-reduced-motion: reduce) { dialog.fly[open] { animation: none; } }
+dialog::backdrop { background: rgb(27 42 52 / .55); }
+dialog > div { display: grid; gap: 14px; grid-template-columns: minmax(0, 1fr); }
+dialog [data-act=close] { position: sticky; bottom: 0; }
+dialog .top { display: flex; gap: 14px; align-items: center; }
+dialog .top img { width: 112px; aspect-ratio: 1; object-fit: contain; border-radius: 10px; background: var(--page); }
+.places { display: flex; flex-wrap: wrap; gap: 8px; }
+.places button { display: flex; align-items: center; gap: 8px; border-radius: 10px; padding: 4px 12px 4px 4px; box-shadow: inset 0 0 0 1px var(--line); text-align: left; font-size: 15px; line-height: 1.2; }
+.places button[aria-pressed=true] { box-shadow: inset 0 0 0 3px var(--ink); }
+#say:empty { display: none; }
+#say { position: fixed; z-index: 3; inset: 12px 12px auto; margin: auto; width: fit-content; max-width: 560px; background: var(--ink); color: #fff; padding: 12px 18px; border-radius: 10px; }
+@media (max-width: 480px) { .row { row-gap: 4px; } .row .step { grid-column: 2; } }
+@media (min-width: 700px) { .variants { grid-template-columns: repeat(6, minmax(0, 1fr)); } dialog { margin: auto; border-radius: 16px; } }
+</style>
+</head>
+<body>
+<main id="view"></main>
+<div class="shoot" id="shoot" hidden>
+  <button class="btn go" data-act="put-all" id="all">Всё положили</button>
+  <button class="btn go" data-act="camera" id="snap"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8h4l2-3h6l2 3h4v11H3z"/><circle cx="12" cy="13" r="3.5"/></svg><span>Сфотографировать детали</span></button>
+</div>
+<nav class="tabs" aria-label="Разделы">
+  <a href="#sort"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10h18v9H3zM6 6h4v4H6zM14 6h4v4h-4z"/></svg>Разбор</a>
+  <a href="#live"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h12v10H3zM15 11l6-3v8l-6-3z"/></svg>Камера</a>
+  <a href="#sets"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8l8-4 8 4v9l-8 4-8-4zM4 8l8 4 8-4M12 12v9"/></svg>Наборы</a>
+  <a href="#closet"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 3h16v18H4zM4 9h16M4 15h16M10.500 6h3M10.500 12h3M10.500 18h3"/></svg>Шкаф</a>
+  <a href="#shots"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18v14H3zM3 16l5-5 4 4 3-3 6 5"/><circle cx="15.500" cy="9" r="1.500"/></svg>Фото</a>
+</nav>
+<input type="file" id="camera" accept="image/*" capture="environment" hidden>
+<input type="file" id="gallery" accept="image/*" hidden>
+<dialog id="fix" aria-label="Какая это деталь"></dialog>
+<p id="say" role="status"></p>
+
+<script>
+const $ = (s, el = document) => el.querySelector(s)
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt()};`)
+// переносы по слогам: словарей для русского в браузерах телефонов часто нет
+const soft = s => esc(s).replace(/[а-яё]{8,}/g, w => w.replace(/[аеёиоуыэюя](?:[бвгджзйклмнпрстфхцчшщ]ь?(?=[бвгджзклмнпрстфхцчшщ][аеёиоуыэюя])|(?=[бвгджзклмнпрстфхцчшщ][аеёиоуыэюя]))/g, (part, at) => part + (at ? '\u00ad' : '')))  // одну букву на строке не оставляем
+const plural = (n, one, few, many) => n % 10 === 1 && n % 100 !== 11 ? one : [2, 3, 4].includes(n % 10) && ![12, 13, 14].includes(n % 100) ? few : many
+const pcs = n => `${n} ${plural(n, 'деталь', 'детали', 'деталей')}`
+const PLASTIC = [['#c91a09'], ['#0055bf'], ['#f2cd37', '#1b2a34'], ['#237841'], ['#fe8a18', '#1b2a34'], ['#81007b'], ['#5ac4d6', '#1b2a34'], ['#582a12'], ['#bbe90b', '#1b2a34'], ['#0a3463'], ['#fc97ac', '#1b2a34'], ['#e4cd9e', '#1b2a34']]
+const plastic = s => { const [c, t = '#fff'] = PLASTIC[(s.box - 1) % PLASTIC.length]; return `--c:${c};--t:${t}` }
+const setNo = s => esc(s.set_num.replace(/-1$/, ''))
+const setTag = s => `<span class="tag" style="${plastic(s)}">${setNo(s)}</span>`
+const setImg = (s, cls = '') => s?.img ? `<img class="${cls}" src="/sets/${esc(s.set_num)}.webp" data-raw="${esc(s.img)}" alt="" loading="lazy">` : ''  // лёгкая картинка без фона
+const setPic = num => setImg(sets.find(s => s.set_num === num), 'setpic')
+// Отделения как в настоящем ящике, если стоять перед ним. Числа: колонка, её ширина, ряд (из 6, сверху вниз), высота
+const BOXES = [[[1, 1, 5, 2], [1, 1, 3, 2], [1, 1, 1, 2], [2, 1, 5, 2], [2, 1, 3, 2], [2, 1, 1, 2], [3, 1, 4, 3], [3, 2, 1, 3], [4, 1, 4, 3]], [[1, 1, 4, 3], [1, 1, 1, 3], [2, 1, 1, 6], [3, 1, 1, 6]]]
+const SECOND = [[[1, 1, 1, 6], [2, 1, 1, 3], [2, 1, 4, 3], [3, 1, 1, 3], [3, 1, 4, 3], [4, 1, 1, 2], [4, 1, 3, 2], [4, 1, 5, 2]], [[1, 1, 1, 3], [1, 1, 4, 3], [2, 1, 1, 6], [3, 1, 1, 6]]]
+const TRAYS = [[[1, 1, 1, 7], [2, 1, 1, 4], [3, 1, 1, 4], [2, 1, 5, 4], [3, 1, 5, 4], [1, 1, 8, 5], [2, 1, 9, 4], [3, 1, 9, 4]], [[1, 1, 1, 4], [2, 1, 1, 4], [3, 1, 1, 7], [1, 1, 5, 4], [2, 1, 5, 4], [3, 1, 8, 5], [1, 1, 9, 4], [2, 1, 9, 4]]]
+const PARTS = [...BOXES, ...SECOND, ...TRAYS]  // нижний ящик, второй ящик (у каждого левая и правая половина), два лотка
+const firstSlot = n => PARTS.slice(0, n).flat().length
+const partOf = i => PARTS.findLastIndex((_, n) => firstSlot(n) <= drawers[i].slot)
+// Маленькая карта ящика или лотка: нужное отделение жёлтое. Пустая полоса — другой ящик комода: под картой, если нужен верхний, над картой, если нижний
+const plan = i => {
+  const n = partOf(i), chest = n < 4, [cw, ch, w, h] = chest ? [6, 6, 44, 46] : [9, 3, 28, 37], top = chest && n < 2 ? 10 : 1
+  const rect = (on, x, y, w, h) => `<rect ${on ? 'class="here"' : ''} x="${x}" y="${y}" width="${w}" height="${h}" rx=".8"/>`
+  const cells = (part, dx) => PARTS[part].map(([x, cols, y, rows], c) => rect(firstSlot(part) + c === drawers[i].slot, dx + (x - 1) * cw, top + (y - 1) * ch, cols * cw - 1, rows * ch - 1)).join('')
+  return `<svg class="plan" viewBox="0 0 ${w} ${h}" aria-hidden="true"><rect class="wall" width="${w}" height="${h}" rx="${chest ? 1.5 : 4}"/>${chest
+    ? rect(false, 1, n < 2 ? 1 : 37, 42, 8) + cells(n - n % 2, 1) + cells(n - n % 2 + 1, 26) : cells(n, 1)}</svg>`
+}
+const spot = i => ['Нижний ящик, левая половина', 'Нижний ящик, правая половина', 'Второй ящик, левая половина', 'Второй ящик, правая половина', 'Лоток с деталями Техник', 'Лоток с мелочью 1×1'][partOf(i)]
+const link = v => `<a class="num" href="https://rebrickable.com/parts/${encodeURIComponent(v.part_num)}/" target="_blank" rel="noreferrer" title="Рассмотреть деталь в каталоге">${esc(v.number)}</a>`
+const pic = (url, alt = '') => url ? `<img src="${esc(url)}" alt="${esc(alt)}" loading="lazy">` : '<span class="noimg">нет фото</span>'
+
+let sets = [], drawers = [], shelf = [], progress = {}, claude = false, shot = null, setParts = [], onlyMissing = true, found = [], shots = [], secure = 0, cam = null, byset = false
+
+async function api(path, body) {
+  const raw = body instanceof Blob
+  let r
+  try { r = await fetch(path, body && { method: 'POST', body: raw ? body : JSON.stringify(body), headers: { 'Content-Type': raw ? body.type : 'application/json' } }) }
+  catch { throw Error('Компьютер не отвечает. Проверьте, что программа на нём запущена, а телефон в домашнем Wi-Fi') }
+  const data = await r.json()
+  if (!r.ok) throw Error(data.error)
+  return data
+}
+let sayTimer
+function say(text) { $('#say').textContent = text; clearTimeout(sayTimer); sayTimer = setTimeout(() => $('#say').textContent = '', 5000) }
+
+let polling
+async function loadSets() {
+  ({ sets, progress, drawers, claude, secure, byset } = await api('/api/sets'))
+  clearTimeout(polling)
+  if (progress.done < progress.total) polling = setTimeout(async () => { await loadSets(); if (!shot && !location.hash.startsWith('#set/') && !document.activeElement?.matches('textarea')) draw() }, 2500)
+}
+const waiting = () => progress.done < progress.total ? `<p class="soft" role="status">Готовлю картинки деталей: ${progress.done} из ${progress.total}. Новые наборы начнут узнаваться, когда закончу.</p>`
+  : progress.error ? `<p class="bad">Не для всех деталей нашлась картинка: ${esc(progress.error)}</p>` : ''
+
+// ------------------------------------------------ разбор
+
+const modes = () => `<div class="choice two-way" role="group" aria-label="Как разбираем"><button data-act="sorting" data-n="0" aria-pressed="${!byset}">По видам в комод</button><button data-act="sorting" data-n="1" aria-pressed="${byset}">Сразу по наборам</button></div>`
+function sortView() {
+  if (!sets.length) return `<h1>Сначала внесите свои наборы</h1><p>По номерам с коробок узнаю, какие в них детали. После этого можно фотографировать.</p><a class="btn go" href="#sets">Внести наборы</a>${guide(true)}`
+  if (!shot) return `${modes()}<h1>Положите 10–15 деталей на белый лист</h1><p>${byset ? '' : 'Знакомые детали раскладывайте сразу руками, фото нужно для непонятных. '}Кладите пупырышками вверх: на картинках каталога детали стоят так. Оставляйте между ними просвет в палец. Снимайте немного сбоку: строго сверху пластина и кирпичик выглядят одинаково.</p>${waiting()}
+    <button class="link" data-act="gallery" style="text-align:center">Взять готовое фото</button>${guide(false)}`
+  const photo = `<div class="photo"><img src="${shot.url}" alt="Ваше фото">${(shot.parts || []).map((p, i) => `<button data-act="fix" data-i="${i}" class="${p.box[0] / shot.width > .82 ? 'edge' : ''}" style="left:${p.box[0] / shot.width * 100}%;top:${p.box[1] / shot.height * 100}%;width:${p.box[2] / shot.width * 100}%;height:${p.box[3] / shot.height * 100}%" aria-label="${p.done ? 'Уже на месте' : p.unsure ? 'Проверьте деталь' : `${p.pick ? `Деталь ${esc(p.pick.number)}, ` : ''}${placeName(p)}`}">${photoTag(p)}</button>`).join('')}</div>`
+  if (shot.error) return `${photo}<p class="bad" role="alert">${esc(shot.error)}</p>`
+  if (!shot.parts) return `${photo}<h1 role="status">Смотрю, что на фото…</h1>`
+  const ask = shot.parts.filter(p => p.unsure && !p.done), groups = new Map()
+  for (const p of shot.parts) if (!p.unsure) { const k = (p.done || '') + p.place + (p.place === 'closet' ? p.drawer : ''); groups.set(k, [...groups.get(k) || [], p]) }
+  const list = [...groups.values()], todo = list.filter(g => !g[0].done), done = list.filter(g => g[0].done)
+  return `${photo}
+    <h2>${!ask.length && !todo.length ? 'Всё разложено' : `Нашёл ${pcs(shot.parts.length)}${ask.length ? `, сомневаюсь в ${ask.length}` : ''}`}</h2>
+    <p class="soft">На метке сверху номер детали LEGO, снизу номер набора, куда её положить, или карта шкафа с жёлтым отделением. ${ask.length ? `Знак «?» значит, что я не уверен: ${askable() ? 'спросите Claude кнопкой внизу или ' : ''}выберите ниже такую же деталь.` : 'Деталь без метки я не разглядел: снимите её ещё раз со следующими.'}</p>
+    ${modes()}
+    ${ask.length ? `<section class="block"><h2>Какая это деталь?</h2><p class="soft">Нажмите на такую же, я запомню.</p>${ask.map(p => `<div class="guess variants"><img src="${p.crop}" alt="Деталь с фото">${p.strange ? '<p class="soft wide">Claude не нашёл её среди похожих. Если деталь лежит вверх дном, переверните её и снимите ещё раз. Или нажмите «Другая»: там поиск по номеру.</p>' : ''}${p.variants.slice(0, 7).map((v, k) => variant(p, v, k, false)).join('')}<button class="variant other" data-act="fix" data-i="${shot.parts.indexOf(p)}">Другая</button></div>`).join('')}</section>` : ''}
+    ${todo.map(group).join('')}${done.map(group).join('')}`
+}
+const askable = () => claude && !shot?.asked ? shot?.parts?.filter(p => p.unsure && !p.done).length : 0  // сколько деталей можно показать Claude
+const home = p => sets.find(s => s.set_num === p.place)  // набор детали, а у шкафа набора нет
+const placeName = p => home(p) ? `Набор ${setNo(home(p))}` : drawers[p.drawer].name
+const photoTag = p => p.done ? '<span class="tag done">✓</span>' : p.unsure ? '<span class="tag ask">?</span>'
+  : `<span class="tag two" style="${home(p) ? plastic(home(p)) : ''}">${p.pick ? `<b>${esc(p.pick.number)}</b>` : ''}${home(p) ? `<i>${setNo(home(p))}</i>` : plan(p.drawer)}</span>`
+const variant = (p, v, k, named) => `<div class="variant"><button data-act="pick" data-i="${shot.parts.indexOf(p)}" data-k="${k}" aria-pressed="${p.pick === v && !p.unsure}">${pic(v.img, `${v.color}, ${v.name}`)}${named || !v.img ? soft(v.color) : ''}</button>${link(v)}</div>`
+function group(parts) {
+  const p = parts[0], s = home(p), key = `${p.place}|${p.place === 'closet' ? p.drawer : ''}`
+  const title = s ? esc(s.name) : esc(drawers[p.drawer].name)
+  if (p.done) return `<section class="block group"><header>${photoTag(p)}<div>${placeName(p)}: ${pcs(parts.length)} на месте</div><button class="link" data-act="undo" data-batch="${p.done}" data-key="${esc(key)}">Отменить</button></header></section>`
+  return `<section class="block group"><header>${s ? setTag(s) + setPic(s.set_num) : plan(p.drawer)}<div><small>${s ? `Осталось найти ${s.total - s.have}` : spot(p.drawer)}</small><h2>${title}</h2></div></header>
+    <ul class="pieces">${parts.map(p => `<li class="piece"><button data-act="fix" data-i="${shot.parts.indexOf(p)}"><span class="pair"><img src="${p.crop}" alt="На фото">${p.pick ? pic(p.pick.img, 'В каталоге') : '<span class="noimg" aria-hidden="true">?</span>'}</span></button><span>${p.pick ? `${link(p.pick)} ${soft(p.pick.color)}${p.claude ? ' (Claude)' : ''}` : 'Нет в ваших наборах'}</span>${p.pick && p.places?.length > 1 ? `<button class="link" data-act="where" data-i="${shot.parts.indexOf(p)}">Подходит к ${p.places.length} наборам</button>` : ''}</li>`).join('')}</ul>
+    <button class="btn" data-act="put" data-key="${esc(key)}">Положили</button></section>`
+}
+const inGroup = key => p => !p.done && !p.unsure && `${p.place}|${p.place === 'closet' ? p.drawer : ''}` === key
+
+const cropAll = (from, parts) => { for (const p of parts) {
+  const [x, y, w, h] = p.box, side = Math.max(w, h) * 1.15, t = document.createElement('canvas')
+  t.width = t.height = 200; const g = t.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, 200, 200)
+  g.drawImage(from, x + w / 2 - side / 2, y + h / 2 - side / 2, side, side, 0, 0, 200, 200)
+  p.crop = t.toDataURL('image/jpeg', .85); p.pick = p.variants[0]
+} }
+// что уже решили про детали. Хранится на компьютере, чтобы разбор можно было продолжить
+const state = s => ({ id: s.id, asked: !!s.asked, parts: s.parts.map(({ id, pick, place, drawer, want, done, unsure, fixed, claude, strange }) => ({ id, pick, place, drawer, want, done, unsure, fixed, claude, strange })) })
+// Записи идут по очереди. was — что мы видели до этого: так второе устройство не затрёт чужие ответы
+function save(s, send) {
+  const next = state(s)
+  s.saving = (s.saving || 0) + 1
+  return s.queue = (s.queue || Promise.resolve()).catch(() => {}).then(() => send({ ...next, was: s.saved })).then(() => { s.saved = next }).finally(() => s.saving--)
+}
+const keep = (s = shot) => save(s, x => api('/api/shot', x))
+const restore = (all, was) => was.parts.map(s => {
+  const p = all.find(p => p.id === s.id), key = v => v.part_num + '/' + v.color_id
+  return Object.assign(p, { done: undefined, want: undefined, fixed: undefined, claude: undefined, strange: undefined }, s, { pick: s.pick === undefined ? p.pick : s.pick && (p.variants.find(v => key(v) === key(s.pick)) || s.pick) })
+})
+async function pull(s, fresh) {  // на другом устройстве что-то решили: показываем это и здесь
+  if (!fresh || s.saving || JSON.stringify(fresh) === JSON.stringify(s.saved)) return false
+  s.parts = restore(s.all, fresh); s.asked = fresh.asked; s.saved = fresh
+  await loadSets(); await assign(s.parts)
+  return true
+}
+let latest, checking
+setInterval(async () => {
+  const busy = () => document.hidden || !/^(#sort.*)?$/.test(location.hash) || $('dialog[open]') || shot && (shot.asking || shot.saving || !shot.id && !shot.error)
+  if (checking || busy()) return
+  checking = true
+  try {
+    const me = shot, mark = me?.saved, now = await api('/api/now?id=' + (me?.id || ''))
+    if (busy() || shot !== me || me?.saved !== mark) return
+    const first = latest === undefined, news = now.latest > (latest || 0)
+    latest = now.latest
+    if (news && latest !== me?.id && (!first || !me && now.state?.parts.some(p => !p.done))) location.hash = '#sort/' + latest
+    else if (me?.id && await pull(me, now.state) && shot === me) draw()
+  } catch {} finally { checking = false }  // компьютер занят или перезапускается: спросим ещё раз
+}, 2000)
+
+async function openShot(id) {
+  const fresh = shots.some(s => String(s.id) === id && s.total == null)
+  $('#view').innerHTML = `<h1 role="status">${fresh ? 'Разбираю фото, это до 10 секунд…' : 'Открываю фото…'}</h1>`
+  const { state: was, ...answer } = await api('/api/shot?id=' + encodeURIComponent(id)), img = new Image(), all = answer.parts
+  img.src = `/shots/${answer.id}.jpg`; await img.decode()
+  cropAll(img, answer.parts)
+  if (was) answer.parts = restore(all, was)
+  await assign(answer.parts)
+  shot = { ...answer, url: img.src, asked: was?.asked, saved: was, all }
+}
+
+async function shoot(file) {
+  if (!file) return
+  if (!/^(#sort.*)?$/.test(location.hash)) location.hash = '#sort'
+  if (shot?.url) URL.revokeObjectURL(shot.url)
+  const me = shot = { url: URL.createObjectURL(file) }
+  draw(); scrollTo(0, 0)
+  try {
+    const bmp = await createImageBitmap(file).catch(() => { throw Error('Телефон не смог открыть это фото') })
+    const k = Math.min(1, 3000 / Math.max(bmp.width, bmp.height)), c = document.createElement('canvas')
+    c.width = bmp.width * k; c.height = bmp.height * k; c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height)
+    const answer = await api('/api/photo', await new Promise(ok => c.toBlob(ok, 'image/jpeg', .9)))
+    cropAll(c, answer.parts)
+    await assign(answer.parts)
+    Object.assign(me, answer, { all: [...answer.parts], saved: answer.state })
+  } catch (e) { me.error = e.message }
+  if (me === shot) draw()
+}
+async function assign(parts) {  // куда положить: решает сервер, он помнит, что уже найдено
+  const open = parts.filter(p => !p.done && !p.unsure && p.pick)
+  const places = await api('/api/where', { items: open.map(p => ({ part_num: p.pick.part_num, color_id: p.pick.color_id, set_num: p.want || (byset ? undefined : 'closet') })) })
+  open.forEach((p, i) => { p.places = places[i]; p.drawer = p.pick.drawer; p.place = (p.want || (byset ? '' : 'closet')) === 'closet' ? 'closet' : (places[i].find(x => x.set_num === p.want) || places[i][0])?.set_num || 'closet' })
+}
+async function move(parts, n) {
+  const items = parts.filter(p => p.pick).map(p => ({ part_num: p.pick.part_num, color_id: p.pick.color_id, place: p.place, n, learn: p.fixed ? p.id : undefined }))
+  const batch = n > 0 ? String(Date.now()) : undefined, before = parts.map(p => p.done)
+  parts.forEach(p => p.done = batch)
+  try { await save(shot, x => api('/api/put', { items, shot: x })) }
+  catch (e) { parts.forEach((p, i) => p.done = before[i]); throw e }
+  await loadSets(); await assign(shot.parts)
+}
+
+function fixDialog(i, count = 12, typed = '') {
+  const p = shot.parts[i]
+  $('#fix').innerHTML = `<div><div class="top"><img src="${p.crop}" alt="Деталь с фото"><h2 tabindex="-1" autofocus>Какая это деталь? Нажмите на такую же.</h2></div>
+    <form data-act="number" data-i="${i}"><label for="part">Или введите номер: мелкие цифры на самой детали</label><div class="field"><input id="part" value="${esc(typed)}" inputmode="numeric" autocomplete="off" placeholder="3023" enterkeyhint="search"><button class="btn">Найти</button></div></form>
+    ${count ? `<div class="variants">${p.variants.slice(0, count).map((v, k) => variant(p, v, k, true)).join('')}</div>` : `<p class="bad" role="alert">В ваших наборах нет детали с номером ${esc(typed)}. Проверьте цифры или уберите её в шкаф.</p>`}
+    ${count < p.variants.length ? `<button class="btn quiet" data-act="more" data-i="${i}">Показать ${count ? 'ещё ' : ''}похожие</button>` : ''}
+    ${!p.unsure && p.places?.length ? `<h2>Куда положить</h2>${placesHtml(p, 'place', i)}` : ''}
+    <p class="soft">Не нашли? Переверните деталь и снимите ещё раз вместе со следующими.</p>
+    <button class="btn quiet" data-act="foreign" data-i="${i}">Такой нет в наших наборах, убрать в шкаф</button>
+    <button class="btn quiet" data-act="drop" data-i="${i}">Это не деталь</button>
+    <button class="btn" data-act="close">Закрыть</button></div>`
+  if (!$('#fix').open) { $('#fix').className = ''; $('#fix').showModal() }
+  $('#fix').scrollTop = 0
+}
+
+const placesHtml = (p, act, i = '') => `<div class="places">${p.places.map(x => `<button data-act="${act}" data-i="${i}" data-place="${esc(x.set_num)}" aria-pressed="${p.place === x.set_num}">${setTag(x)}${setPic(x.set_num)}${esc(x.name)}</button>`).join('')}<button data-act="${act}" data-i="${i}" data-place="closet" aria-pressed="${p.place === 'closet'}">${plan(p.drawer)}В шкаф</button></div>`
+function whereDialog(i) {
+  const p = shot.parts[i]
+  $('#fix').innerHTML = `<div><div class="top"><img src="${p.crop}" alt="Деталь с фото"><h2 tabindex="-1" autofocus>В какой набор положить?</h2></div>
+    <p class="soft">Первым стоит набор, которому осталось найти меньше всего.</p>${placesHtml(p, 'place', i)}<button class="btn" data-act="close">Закрыть</button></div>`
+  $('#fix').className = ''; $('#fix').showModal(); $('#fix').scrollTop = 0
+}
+
+// ------------------------------------------------ наборы
+
+const unfolded = new Set()  // раскрытые списки: помним их и после захода в набор
+const counted = (have, total) => have ? `<small>Найдено ${have} из ${total}</small><progress max="${total}" value="${have}" aria-label="Найдено"></progress>` : `<small>${pcs(total)}</small>`
+// цвета коробок: верх и низ карточки. Белый текст читается на обоих
+const SERIES = { 'Speed Champions': ['#151515', '#6b6b6b'], Technic: ['#12242b', '#47697d'], City: ['#0a2f5e', '#1c68b5'], Ninjago: ['#2b0a0a', '#a82222'], Creator: ['#4a2206', '#ad500a'], Friends: ['#3a1552', '#8c41a5'], Minions: ['#1d2f55', '#4a68a8'], 'Pokémon': ['#14264f', '#3a5fb0'], 'Star Wars': ['#05070d', '#3f4a5e'], 'Harry Potter': ['#250b10', '#7f2b35'], 'Super Mario': ['#5c0d0a', '#c02a1c'], Duplo: ['#0f3d1c', '#2b7a3b'], Classic: ['#5a2b00', '#a85400'], Brickheadz: ['#123c3c', '#2a7575'] }
+const paint = series => { const [a, b] = SERIES[series] || ['#26313a', '#5a6873']; return `--a:${a};--b:${b}` }
+const setCard = s => `<a class="card" style="${paint(s.series)}" href="#set/${esc(s.set_num)}">${setImg(s) || pic()}<div>${setTag(s)}<b>${esc(s.name)}</b>${s.total ? counted(s.status === 'need' ? s.have : 0, s.total) : '<small>В каталоге нет списка деталей</small>'}</div></a>`
+let current = '', place = { y: 0, x: {} }  // какая серия на экране и куда долистали: пригодится после захода в набор
+function setsView() {
+  const by = st => sets.filter(s => s.status === st), left = s => s.total - s.have, groups = {}
+  for (const s of by('need').sort((a, b) => left(a) - left(b))) (groups[s.series || 'Без серии'] ||= []).push(s)
+  const rows = Object.entries(groups).sort(([a, x], [b, y]) => y.length - x.length || a.localeCompare(b))
+  if (!groups[current]) current = rows[0]?.[0]
+  const row = (title, list, id = title) => list.length ? `<section class="series ${list.length > 1 || !id ? '' : 'one'}" data-series="${esc(id)}"><h2 class="logo">${esc(title)}</h2><div class="shelf">${list.map(setCard).join('')}</div></section>` : ''
+  return `<h1>Наборы</h1><details class="addset" data-keep="add" ${sets.length ? '' : 'open'}><summary>Добавить набор</summary><form data-act="add" class="block"><label for="nums">Номера с коробок, название набора или весь список с сайта LEGO</label><div class="field"><textarea id="nums" rows="2" autocomplete="off" placeholder="60337, 42115, 31129" enterkeyhint="done"></textarea><button class="btn">Добавить</button></div><div id="found"></div></form></details>${waiting()}
+    <div class="range">${rows.length > 1 ? `<nav class="chips" aria-label="Серии">${rows.map(([t, list]) => `<button class="chip" style="${paint(t)}" data-act="series" data-to="${esc(t)}" ${t === current ? 'aria-current="true"' : ''}><span class="logo">${esc(t)}</span><i>${list.length}</i></button>`).join('')}</nav>` : ''}${rows.map(([t, list]) => row(t, list)).join('')}${row('Собраны', by('built'), '')}${row('Не собираем', by('skip'), '')}</div>`
+}
+function markSeries(name) {
+  current = name
+  for (const c of document.querySelectorAll('.chip')) {
+    const on = c.dataset.to === name
+    if (on === c.hasAttribute('aria-current')) continue
+    on ? c.setAttribute('aria-current', 'true') : c.removeAttribute('aria-current')
+    if (on) c.parentElement.scrollTo({ left: c.offsetLeft - 16 })
+  }
+}
+let jumped = 0
+addEventListener('scroll', () => {
+  if (Date.now() < jumped) return
+  const s = [...document.querySelectorAll('.series')].find(s => s.getBoundingClientRect().bottom > 140)
+  if (s?.dataset.series) markSeries(s.dataset.series)
+}, { passive: true })
+addEventListener('error', e => { const i = e.target; if (i.dataset?.raw) { i.src = i.dataset.raw; i.classList.add('raw'); delete i.dataset.raw } }, true)  // вырезать не вышло: покажем оригинал
+async function searchSets(q) {
+  found = /^\s*[\d-]{3,}\s*$/.test(q) || /\p{L}{3}/u.test(q) ? await api('/api/search?q=' + encodeURIComponent(q.trim())) : []
+  if (!$('#found')) return
+  $('#found').innerHTML = found.slice(0, 8).map(s => `<button type="button" class="set" style="width:100%;text-align:left;grid-template-columns:64px minmax(0,1fr)" data-act="add-one" data-num="${esc(s.set_num)}">${pic(s.img)}<div><b>${esc(s.name)}</b><small>${setNo(s)}, ${s.year} год, ${pcs(s.num_parts)}</small></div></button>`).join('')
+}
+async function addSets(text) {
+  const r = await api('/api/sets', { text }), msg = []
+  if (r.added.length) msg.push(`Добавлено: ${r.added.length}`)
+  if (r.known.length) msg.push(`Уже есть: ${r.known.length > 5 ? r.known.length : r.known.join(', ')}`)
+  if (r.missing.length) msg.push(`Нет в каталоге: ${r.missing.join(', ')}`)
+  say(msg.join('. ') || 'Не вижу номеров. Нужны 3–7 цифр с коробки')
+  await loadSets(); setTimeout(loadSets, 1500); draw()
+}
+
+const STATUS = { need: 'Ищем детали', built: 'Собран', skip: 'Не собираем' }
+const wide = matchMedia('(min-width: 900px)')  // на компьютере страница инструкции, на телефоне список
+wide.addEventListener('change', () => { if ($('.parts')) draw() })
+const PENCIL = '<path d="M14 24 60 12 16 38 66 26 14 52 68 40 18 66 66 56"/>'
+const tile = (p, have, max) => {
+  const k = setParts.indexOf(p), full = have >= max, what = `${p.name}, ${p.color}`
+  return `<div class="tile" title="${esc(what)}. ${esc(drawers[p.drawer].name)}: ${spot(p.drawer)}"><button data-act="step" data-k="${k}" data-n="1" ${full ? 'disabled' : ''} aria-label="${esc(what)}: ${max === Infinity ? `лежит ${have}` : `найдено ${have} из ${max}`}. Добавить одну">${pic(p.img)}${max < Infinity && have ? `<svg class="pencil" viewBox="0 0 80 80" aria-hidden="true">${full ? PENCIL : `<text x="4" y="44">${have}</text>`}</svg>` : ''}<span>${max === Infinity ? have : max}x</span></button>
+    ${link({ ...p, number: p.element || p.number })}${have ? `<button class="undo" data-act="step" data-k="${k}" data-n="-1" aria-label="Убрать одну: ${esc(what)}">−</button>` : ''}${p.closet && !full ? `<button class="link" data-act="from-closet" data-k="${k}">Из комода: ${p.closet}</button>` : ''}</div>`
+}
+const partRow = (p, have, max) => `<div class="row">${pic(p.img)}<div>${link(p)} ${esc(p.color)}<small>${esc(p.name)}</small>${p.closet && have < max ? `<button class="link" data-act="from-closet" data-k="${setParts.indexOf(p)}">Взять из комода: отмечено ${p.closet}</button>` : ''}</div>${stepper(setParts.indexOf(p), have, max, max === Infinity ? have : `${have} из ${max}`)}</div>`
+const from = (i, more = '') => `<div class="from">${plan(i)}<div><h2>${esc(drawers[i].name)}</h2><small>${spot(i)}</small></div>${more}</div>`
+function byColor(rows) {  // в инструкции детали одного цвета стоят вместе
+  const n = {}
+  for (const p of rows) n[p.color_id] = (n[p.color_id] || 0) + 1
+  return [...rows].sort((a, b) => n[b.color_id] - n[a.color_id] || a.color_id - b.color_id || a.name.localeCompare(b.name))
+}
+
+function setView(num) {
+  const s = sets.find(s => s.set_num === num)
+  if (!s) return '<h1>Такого набора нет</h1><a class="btn" href="#sets">К наборам</a>'
+  const rows = setParts.filter(p => !onlyMissing || p.have < p.qty), left = s.total - s.have
+  let last = -1
+  return `<a href="#sets">Все наборы</a><div class="set">${setTag(s)}${setImg(s) || pic()}<div><h1>${esc(s.name)}</h1><small>${s.year} год</small></div></div>
+    <div class="choice" role="group" aria-label="Что с набором">${Object.entries(STATUS).map(([k, v]) => `<button data-act="status" data-num="${esc(num)}" data-status="${k}" aria-pressed="${s.status === k}">${v}</button>`).join('')}</div>
+    ${s.status === 'need' ? `<section class="block parts"><h2>${left ? `Осталось найти ${pcs(left)} из ${s.total}` : s.total ? 'Все детали найдены, можно собирать' : 'В каталоге нет списка деталей'}</h2>
+      <button class="btn quiet" data-act="filter">${onlyMissing ? 'Показать и найденные' : 'Показать только недостающие'}</button>
+      ${wide.matches ? `<p class="soft">Как в конце инструкции. Нажмите на деталь, когда нашли одну. Наведите мышку, чтобы узнать, где она лежит.</p>${rows.length ? `<div class="book">${byColor(rows).map(p => tile(p, p.have, p.qty)).join('')}</div>` : ''}`
+        : `<div>${rows.map(p => (p.drawer !== last ? from(last = p.drawer) : '') + partRow(p, p.have, p.qty)).join('')}</div>`}</section>`
+      : `<p>${s.status === 'built' ? 'Детали этого набора не ищем: они уже в сборке.' : 'Детали этого набора остаются в комоде, если они не нужны другим.'}</p>`}
+    <button class="link bad" data-act="remove" data-num="${esc(num)}">Удалить набор из списка</button>`
+}
+const stepper = (k, val, max, label) => `<div class="step"><button data-act="step" data-k="${k}" data-n="-1" ${val ? '' : 'disabled'} aria-label="Убрать одну">−</button><output>${label}</output><button data-act="step" data-k="${k}" data-n="1" ${val < max ? '' : 'disabled'} aria-label="Добавить одну">+</button></div>`
+
+// ------------------------------------------------ шкаф
+
+const guide = open => `<details class="block" data-keep="guide" ${open ? 'open' : ''}><summary><h2>Как разобрать большую коробку</h2></summary><ol>
+  <li>Внесите все наборы. Собранные отметьте «Собран», лишние — «Не собираем».</li>
+  <li>Выньте из кучи всё большое, она сразу станет меньше.</li>
+  <li>Отделите Техник от обычного Лего.</li>
+  <li>Разложите детали по видам, а не по цвету: в каком отделении что лежит, нарисовано на вкладке «Шкаф». Непонятную деталь сфотографируйте, я покажу её место.</li>
+  <li>Мелочь 1×1 оставьте напоследок, для неё лотки.</li>
+  <li>Потом собирайте по одному набору. Откройте его список: детали идут по отделениям, рядом карта, где искать. Нажимайте «+» и кладите в пакет с номером набора.</li></ol></details>`
+let opened = null, moving = null  // какое отделение открыто и какое переставляем
+const inside = d => d.items.reduce((a, p) => a + p.qty, 0)
+function closetView() {
+  setParts = shelf.flatMap(d => d.items)
+  let slot = 0
+  const cell = small => ([x, w, y, h]) => {
+    const k = slot++, i = shelf.findIndex(d => d.slot === k), d = shelf[i], n = d && inside(d), big = small ? h > 4 ? 4 : 3 : w * h
+    const pics = d ? (n ? [...d.items].sort((a, b) => b.qty - a.qty).map(p => p.img).filter(Boolean) : d.examples).slice(0, big > 5 ? 8 : 4) : []
+    return `<button class="cell ${n ? 'full' : ''}" data-act="${moving === null ? 'drawer' : 'swap'}" data-k="${k}" aria-pressed="${moving === k}" style="grid-area:${y} / ${x} / span ${h} / span ${w}">
+      <span class="lot" aria-hidden="true">${pics.map(u => `<img src="${esc(u)}" alt="" loading="lazy">`).join('')}</span>
+      <span class="plate">${d ? `<span>${soft(d.name)}${n ? `<i>${pcs(n)}</i>` : ''}</span>` : '<span>Свободно</span>'}</span></button>`
+  }
+  const order = shelf.map((d, i) => i).sort((a, b) => shelf[a].slot - shelf[b].slot), full = order.filter(i => inside(shelf[i])), empty = order.filter(i => !inside(shelf[i]))
+  const rack = i => { const d = shelf[i]
+    return `<div>${from(i, `<button class="go" data-act="drawer" data-k="${d.slot}" aria-label="Подробнее: ${esc(d.name)}">›</button>`)}${!d.items.length ? `<div class="lot like">${d.examples.slice(0, 4).map(u => pic(u)).join('')}</div>` : wide.matches ? `<div class="book">${byColor(d.items).map(p => tile(p, p.qty, Infinity)).join('')}</div>` : d.items.map(p => partRow(p, p.qty, Infinity)).join('')}</div>` }
+  const racks = (title, note, list) => list.length ? `<section class="block parts"><h2>${title}</h2>${note}<div class="racks">${list.map(rack).join('')}</div></section>` : ''
+  return `<h1>Шкаф</h1>${moving === null ? ''
+    : `<div class="block"><p role="status"><b>Куда переставить?</b> Нажмите второе отделение, и они поменяются местами.</p><button class="btn quiet" data-act="stay">Не переставлять</button></div>`}
+    <details class="block" data-keep="chest" ${moving === null ? '' : 'open'}><summary><h2>Показать ящики рисунком</h2></summary><div class="chest"><p>Бледные картинки — примеры, что сюда класть. Яркие — детали, которые уже лежат. Нажмите на отделение, чтобы заглянуть внутрь.</p>
+    ${[['Нижний ящик: обычное Лего', BOXES], ['Второй ящик: Техник и большие детали', SECOND]].map(([title, halves]) => `<h2>${title}</h2><div class="cabinet">${halves.map((b, n) => `<div class="half"><div class="box">${b.map(cell(false)).join('')}</div><small>${n ? 'Правая' : 'Левая'} половина, передняя стенка</small></div>`).join('')}</div>`).join('')}
+    <p class="soft">Так ящики выглядят, если стоять перед ними. Подписывать ничего не нужно: при разборе я покажу такую же картинку, а нужное отделение будет жёлтым.</p>
+    <h2>Лотки для мелочи</h2>
+    <div class="cabinet trays">${TRAYS.map((t, n) => `<div><div class="box tray">${t.map(cell(true)).join('')}</div><p class="soft">Лоток ${n + 1}: ${n ? 'всё размером с один пупырышек' : 'детали Техник'}</p></div>`).join('')}</div></div></details>
+    ${racks(`Уже лежит: ${pcs(full.reduce((n, i) => n + inside(shelf[i]), 0))}`, '', full)}${racks(`Пока пусто: ${empty.length} ${plural(empty.length, 'отделение', 'отделения', 'отделений')}`, '<p class="soft">На картинках примеры, что сюда класть.</p>', empty)}`
+}
+function drawerDialog(k) {
+  const i = shelf.findIndex(d => d.slot === k), d = shelf[i], box = $('#fix'), top = box.open ? box.scrollTop : 0
+  opened = k
+  box.innerHTML = `<div><div class="top">${d ? plan(i) : ''}<div><h2 tabindex="-1" autofocus>${d ? esc(d.name) : 'Свободное отделение'}</h2><small>${d ? esc(d.tip) : 'Для коробки или собранных кусков'}</small></div></div>
+    ${d ? `<p class="soft">${d.items.length ? `Лежит: ${pcs(inside(d))}.` : 'Пока пусто.'}${d.expected ? ` Всего сюда придёт до ${d.expected}.` : ''}</p>
+    <div>${d.items.map(p => partRow(p, p.qty, Infinity)).join('') || `<div class="lot like">${d.examples.map(u => pic(u)).join('')}</div>`}</div>` : ''}
+    <button class="btn quiet" data-act="carry" data-k="${k}">Поменять местами с другим отделением</button>
+    <button class="btn" data-act="close">Закрыть</button></div>`
+  if (!box.open) { box.className = 'fly'; box.showModal() }
+  box.scrollTop = top
+}
+
+// ------------------------------------------------ общее
+
+// ------------------------------------------------ живая камера
+
+function liveView() {
+  if (!sets.length) return '<h1>Сначала внесите свои наборы</h1><a class="btn go" href="#sets">Внести наборы</a>'
+  if (navigator.mediaDevices) return '<h1>Покажите одну деталь</h1><div class="cam"><video id="cam" playsinline muted autoplay></video><i id="frame" hidden></i></div><div id="live"></div><form class="block" data-act="live-number"><label for="livenum">Знаете номер? Он мелко выбит на самой детали</label><div class="field"><input id="livenum" inputmode="numeric" autocomplete="off" placeholder="3023" enterkeyhint="search"><button class="btn">Найти</button></div></form>'
+  if (!secure) return '<h1>Живая камера</h1><p class="bad">Защищённый адрес на компьютере не запустился. Причина написана в чёрном окне программы.</p>'
+  return `<h1>Живая камера</h1><p>Телефон включает камеру только на защищённом адресе. Его сделала сама программа, поэтому один раз телефон предупредит, что не знает его.</p>
+    <ol><li>Нажмите кнопку ниже.</li><li>На предупреждении нажмите «Подробнее» или «Дополнительно», потом «Перейти на сайт».</li><li>Разрешите доступ к камере.</li></ol>
+    <a class="btn go" href="https://${esc(location.hostname)}:${secure}/#live">Открыть камеру</a>
+    <p class="soft">Соглашайтесь, только если в адресе ${esc(location.hostname)}: это ваш компьютер.</p>`
+}
+function drawLive() {
+  const el = $('#live'), c = cam, box = $('#frame'), sheet = $('#fix')
+  if (!el || !c) return
+  box.hidden = !c.box || !!c.p
+  if (c.box) box.style.cssText = `left:${c.box[0] / c.width * 100}%;top:${c.box[1] / c.height * 100}%;width:${c.box[2] / c.width * 100}%;height:${c.box[3] / c.height * 100}%`
+  const undo = c.last ? `<button class="link" data-act="live-undo">Отменить: ${esc(c.last.pick.number)}, ${placeName(c.last)}</button>` : ''
+  if (c.p) {
+    const p = c.p
+    sheet.innerHTML = `<div><h2 tabindex="-1" autofocus>Нашёл!</h2><div class="answer">${pic(p.pick.img, 'В каталоге')}<div>${link(p.pick)} ${soft(p.pick.color)}${p.claude ? ' (Claude)' : ''}</div>${home(p) ? setPic(p.place) || '<span></span>' : plan(p.drawer)}<h2>${home(p) ? `${setTag(home(p))} ${esc(home(p).name)}` : `${esc(drawers[p.drawer].name)}<small>${spot(p.drawer)}</small>`}</h2></div>
+      <div class="pair2"><button class="btn quiet" data-act="live-back">Не та деталь</button><button class="btn go" data-act="live-put">Положили</button></div>
+      ${p.id && c.views ? `<div class="teach"><div>${c.views.map(v => `<img src="${v}" alt="Кадр">`).join('')}</div>${p.kept ? '<p role="status">Запомнил эти кадры.</p><button class="link" data-act="live-learn">Забыть</button>' : `<button class="btn quiet" data-act="live-learn">Запомнить: это ${esc(p.pick.number)}</button>`}</div>` : ''}
+      ${p.places.length ? placesHtml(p, 'live-place') : ''}</div>`
+    if (!sheet.open) { sheet.className = 'fly'; sheet.showModal() }
+    return
+  }
+  if (sheet.open) sheet.close()
+  const list = [...new Map([...c.typed || [], ...c.variants || []].map(v => [`${v.part_num}/${v.color_id}`, v])).values()]
+  const status = c.error ? `<p class="bad" role="alert">${esc(c.error)}</p>` : `<p role="status">${c.asking ? 'Claude смотрит, это до минуты…' : !c.variants ? 'Положите деталь на белый лист и держите её в середине.' : c.lost ? 'Не вижу детали в середине.' : c.frames < 3 ? 'Вижу. Медленно обходите деталь телефоном.' : 'Пока не уверен. Покажите другой бок, переверните деталь или нажмите на такую же.'}${c.frames ? ` Кадров: ${c.frames}.` : ''}</p>`
+  el.innerHTML = `${status}${list.length ? `<div class="pair2"><button class="btn quiet" data-act="live-next" ${c.asking ? 'disabled' : ''}>Другая деталь</button>${claude ? `<button class="btn" data-act="live-ask" ${c.asking ? 'disabled' : ''}>Спросить Claude</button>` : ''}</div>
+    <div class="variants">${list.slice(0, Math.max(8, c.typed?.length || 0)).map(v => `<div class="variant"><button data-act="live-pick" data-k="${v.part_num}/${v.color_id}">${pic(v.img, `${v.color}, ${v.name}`)}${soft(v.color)}</button>${link(v)}</div>`).join('')}</div>` : ''}${undo}`
+}
+function stopCam() { cam?.stream?.getTracks().forEach(t => t.stop()); if (cam) { cam = null; $('#fix').close() } }
+async function startCam() {
+  const me = cam = { turn: 0 }, video = $('#cam')
+  drawLive()
+  try {
+    me.stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment', width: { ideal: 1920 }, height: { ideal: 1080 } } })
+  } catch (e) {
+    me.error = e.name === 'NotAllowedError' ? 'Нет доступа к камере. Разрешите его для этого сайта в браузере и откройте вкладку снова.' : 'Камера не включилась. Закройте другие программы с камерой и откройте вкладку снова.'
+    return drawLive()
+  }
+  if (cam !== me) return me.stream.getTracks().forEach(t => t.stop())  // уже ушли с вкладки
+  video.srcObject = me.stream; video.play().catch(() => {})
+  const c = document.createElement('canvas'); c.width = c.height = 960
+  while (cam === me) {
+    if (document.hidden || me.p || me.asking || !video.videoWidth) { await new Promise(ok => setTimeout(ok, 200)); continue }
+    if (me.stream.getVideoTracks()[0].readyState === 'ended') return startCam()  // телефон отобрал камеру, пока был заблокирован
+    const side = Math.min(video.videoWidth, video.videoHeight), turn = me.turn
+    c.getContext('2d').drawImage(video, (video.videoWidth - side) / 2, (video.videoHeight - side) / 2, side, side, 0, 0, 960, 960)
+    me.busy = new Promise(ok => c.toBlob(ok, 'image/jpeg', .88)).then(b => api('/api/live?id=' + (me.id || ''), b))
+    try {
+      const r = await me.busy
+      if (cam !== me || me.turn !== turn) continue
+      me.error = ''; me.lost = !r.box
+      if (r.box) me.views = [...r.frames > 1 && me.views || [], thumb(c, r.box)].slice(-5)
+      if (r.box) Object.assign(me, r); else me.box = null
+      if (r.sure && !me.sureOff) await choose(r.variants[0], false); else drawLive()
+    } catch (e) { me.error = e.message; drawLive(); await new Promise(ok => setTimeout(ok, 2000)) }
+  }
+}
+function thumb(from, [x, y, w, h]) {
+  const c = document.createElement('canvas'), side = Math.max(w, h) * 1.15; c.width = c.height = 112
+  c.getContext('2d').drawImage(from, x + w / 2 - side / 2, y + h / 2 - side / 2, side, side, 0, 0, 112, 112)
+  return c.toDataURL('image/jpeg', .8)
+}
+async function choose(pick, fixed, claude = false) {
+  cam.turn++  // кадр, который ещё в пути, не должен перебить выбор
+  const me = cam, p = { id: me.id, pick, fixed, claude }
+  await assign([p])
+  if (cam === me) { me.p = p; drawLive() }
+}
+const nextPart = () => { Object.assign(cam, { p: null, id: null, variants: null, typed: null, views: null, box: null, frames: 0, lost: false, error: '', sureOff: false, turn: cam.turn + 1 }); drawLive() }
+const livePut = (p, n) => api('/api/put', { items: [{ part_num: p.pick.part_num, color_id: p.pick.color_id, place: p.place, n, learn: (n > 0 ? p.fixed && !p.kept : p.fixed || p.kept) && p.id || undefined }] })
+
+function shotsView() {
+  const day = new Intl.DateTimeFormat('ru', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })
+  const about = s => s.total == null ? 'Ещё не разобрано' : s.total && s.done === s.total ? `${pcs(s.total)}, всё разложено` : `${pcs(s.total)}, на месте ${s.done}${s.unsure ? `, под вопросом ${s.unsure}` : ''}`
+  return `<h1>Прошлые фото</h1><p class="soft">${shots.length ? 'Нажмите на фото, чтобы продолжить разбор. Хранятся последние 100.' : 'Здесь появятся фото, которые вы сделаете в разделе «Разбор».'}</p>
+    <div class="shots">${shots.map(s => `<a href="#sort/${s.id}"><img src="/shots/${s.id}.jpg?small" alt="" loading="lazy"><b>${day.format(s.id)}</b><small>${about(s)}</small></a>`).join('')}</div>
+    <button class="btn quiet" data-act="gallery">Взять готовое фото из телефона</button>`
+}
+
+function draw() {
+  const [tab, num] = (location.hash.slice(1) || 'sort').split('/')
+  if (tab === 'live' && $('#cam')) return drawLive()  // видео не пересоздаём, иначе оно моргает
+  if ($('.range')) place = { y: scrollY, x: Object.fromEntries([...document.querySelectorAll('.shelf')].map(s => [s.parentElement.dataset.series, s.scrollLeft])) }
+  for (const d of document.querySelectorAll('details[data-keep]')) unfolded[d.open ? 'add' : 'delete'](d.dataset.keep)
+  $('#view').innerHTML = tab === 'sets' ? setsView() : tab === 'set' ? setView(decodeURIComponent(num)) : tab === 'closet' ? closetView() : tab === 'shots' ? shotsView() : tab === 'live' ? liveView() : sortView()
+  if (tab === 'closet' && opened !== null) drawerDialog(opened)
+  document.body.classList.toggle('showcase', tab === 'sets')
+  document.querySelectorAll('.shelf').forEach(s => { s.scrollLeft = place.x[s.parentElement.dataset.series] || 0 })
+  unfolded.forEach(i => $(`details[data-keep="${i}"]`)?.setAttribute('open', ''))
+  document.querySelectorAll('.tabs a').forEach(a => a.hash.slice(1) === (tab === 'set' ? 'sets' : tab) ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'))
+  if (tab === 'sort') history.replaceState(null, '', '#sort' + (shot?.id ? '/' + shot.id : ''))  // обновили страницу — откроется то же фото
+  const camera = tab === 'sort' && sets.length > 0
+  $('#shoot').hidden = !camera; document.body.classList.toggle('shooting', camera)
+  $('#shoot span').textContent = shot ? 'Следующее фото' : 'Сфотографировать детали'
+  // главная кнопка ведёт по шагам: сначала сомнения, потом «Всё положили». Иначе детали легко забыть посчитать
+  const n = askable(), todo = n > 0 || !!shot?.parts?.some(p => !p.done && !p.unsure), all = $('#all')
+  all.hidden = !todo; $('#snap').classList.toggle('quiet', todo)
+  all.dataset.act = n ? 'claude' : 'put-all'; all.disabled = !!(n && shot.asking)
+  all.textContent = !n ? 'Всё положили' : shot.asking ? 'Claude смотрит, это до минуты…' : `Спросить Claude (${n})`
+}
+async function open() {
+  if (!location.hash.startsWith('#live')) stopCam()
+  if (opened !== null) $('#fix').close()
+  moving = null
+  try {
+    await loadSets()
+    const [tab, num] = (location.hash.slice(1) || 'sort').split('/')
+    if (tab === 'set') { onlyMissing = !wide.matches; setParts = await api('/api/set?num=' + num) }
+    if (tab === 'closet') shelf = await api('/api/closet')
+    if (tab === 'shots') shots = await api('/api/shots')
+    if (tab === 'sort' && num && String(shot?.id) !== num) { shot = null; await openShot(num) }
+    draw(); scrollTo(0, tab === 'sets' ? place.y : 0)
+    if ($('#cam') && !cam) startCam()
+  } catch (e) { $('#shoot').hidden = true; $('#view').innerHTML = `<p class="bad" role="alert">${esc(e.message)}</p><button class="btn" data-act="reload">Попробовать ещё раз</button>` }
+}
+const refresh = async () => { const num = location.hash.split('/')[1]; await loadSets(); if (num) setParts = await api('/api/set?num=' + num); else shelf = await api('/api/closet'); draw() }
+
+const act = {
+  camera: () => $('#camera').click(),
+  gallery: () => $('#gallery').click(),
+  reload: open,
+  close: () => $('#fix').close(),
+  fix: d => shot.parts[d.i].done || fixDialog(+d.i),
+  where: d => whereDialog(+d.i),
+  more: d => fixDialog(+d.i, Infinity),
+  add: () => addSets($('#nums').value),
+  series(d) { jumped = Date.now() + 1200; markSeries(d.to); $(`.series[data-series="${CSS.escape(d.to)}"]`).scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }) },
+  async number(d) {  // нашлось несколько цветов: первыми те, что ближе к фото
+    const p = shot.parts[d.i], typed = $('#part').value.trim(), key = v => v.part_num + '/' + v.color_id, at = new Map(p.variants.map((v, k) => [key(v), k]))
+    if (!typed) return
+    const got = (await api('/api/number?n=' + encodeURIComponent(typed))).sort((a, b) => (at.get(key(a)) ?? 999) - (at.get(key(b)) ?? 999)).map(v => p.variants[at.get(key(v))] || v)
+    p.variants = [...new Set([...got, ...p.variants])]
+    fixDialog(+d.i, got.length, typed)
+  },
+  async pick(d) { const p = shot.parts[d.i]; Object.assign(p, { pick: p.variants[d.k], unsure: false, fixed: true, claude: false, want: undefined }); $('#fix').close(); await assign(shot.parts); draw(); await keep() },
+  async claude() {
+    const me = shot, ask = me.parts.filter(p => p.unsure && !p.done)
+    me.asking = true; draw()
+    try {
+      const r = await api('/api/ask', { ids: ask.map(p => p.id), shot: me.id })
+      await pull(me, (await api('/api/now?id=' + me.id)).state)  // пока Claude думал, могли ответить на другом устройстве
+      for (const p of ask) if (p.unsure && !p.done && me.parts.includes(p) && p.id in r) r[p.id] === null ? p.strange = true : Object.assign(p, { pick: p.variants[r[p.id]], unsure: false, fixed: true, claude: true })
+      me.asked = true
+      await assign(me.parts); await keep(me)
+      if (ask.some(p => p.claude)) say('Проверьте пары с пометкой «Claude»: иногда он ошибается')
+    } finally { me.asking = false; draw() }
+  },
+  async place(d) { shot.parts[d.i].want = d.place; $('#fix').close(); await assign(shot.parts); draw(); await keep() },
+  async foreign(d) { const p = shot.parts[d.i]; Object.assign(p, { drawer: p.variants[0].drawer, pick: null, place: 'closet', unsure: false, fixed: false, claude: false, places: [] }); $('#fix').close(); await assign(shot.parts); draw(); await keep() },
+  async drop(d) { shot.parts.splice(d.i, 1); $('#fix').close(); await assign(shot.parts); draw(); await keep() },
+  async put(d) { await move(shot.parts.filter(inGroup(d.key)), 1); draw() },
+  async 'put-all'() { await move(shot.parts.filter(p => !p.done && !p.unsure), 1); draw() },
+  async undo(d) { await move(shot.parts.filter(p => p.done === d.batch && `${p.place}|${p.place === 'closet' ? p.drawer : ''}` === d.key), -1); draw() },
+  'live-pick'(d) {
+    const v = [...cam.typed || [], ...cam.variants || []].find(v => `${v.part_num}/${v.color_id}` === d.k)
+    return v ? choose(v, true) : say('Список обновился, нажмите ещё раз')
+  },
+  'live-next': nextPart,
+  async 'live-learn'() {
+    const me = cam, p = me.p, keep = !p.kept
+    await api('/api/learn', { learn: p.id, part_num: p.pick.part_num, color_id: p.pick.color_id, keep })
+    p.kept = keep
+    if (cam === me && me.p === p) drawLive()
+  },
+  async 'live-number'() {  // нашлось несколько цветов: первыми те, что ближе к цвету в кадре
+    const me = cam, typed = $('#livenum').value.trim(), at = new Map((me.variants || []).map((v, k) => [`${v.part_num}/${v.color_id}`, k])), rank = v => at.get(`${v.part_num}/${v.color_id}`) ?? 999
+    if (!typed) return
+    const got = (await api('/api/number?n=' + encodeURIComponent(typed))).sort((a, b) => rank(a) - rank(b))
+    if (cam !== me || me.p) return
+    if (!got.length) return say(`В ваших наборах нет детали с номером ${typed}`)
+    $('#livenum').value = ''; $('#livenum').blur()
+    me.typed = got; me.sureOff = true
+    if (got.length === 1) await choose(got[0], true); else { drawLive(); say('Нажмите на деталь своего цвета') }
+  },
+  async 'live-back'(d) {
+    if (d && cam.p.kept) await act['live-learn']()  // запомнили не ту деталь: забываем
+    cam.p = null; cam.turn++; cam.sureOff = true; drawLive() },
+  async 'live-place'(d) { cam.p.want = d.place; await assign([cam.p]); drawLive() },
+  async 'live-put'() { const p = cam.p; await livePut(p, 1); await loadSets(); if (cam) { cam.last = p; nextPart(); say(`На месте: ${p.pick.number}, ${placeName(p)}`) } },
+  async 'live-undo'() { await livePut(cam.last, -1); await loadSets(); if (cam) { cam.last = null; drawLive() } },
+  async 'live-ask'() {
+    const me = cam
+    me.asking = true; drawLive()
+    try {
+      await me.busy.catch(() => {})  // последний кадр мог поменять порядок вариантов
+      const list = me.variants, k = (await api('/api/ask', { ids: [me.id] }))[me.id]
+      if (cam !== me) return
+      me.asking = false
+      if (k == null) say('Claude не нашёл её среди похожих. Покажите деталь с другой стороны'); else await choose(list[k], true, true)
+    } finally { me.asking = false; drawLive() }
+  },
+  'add-one': d => addSets(d.num),
+  async sorting(d) { await api('/api/sorting', { byset: d.n === '1' }); await loadSets(); if (shot?.parts) await assign(shot.parts); draw() },
+  filter: () => { onlyMissing = !onlyMissing; draw() },
+  async status(d) { await api('/api/status', { num: d.num, status: d.status }); await refresh() },
+  async remove(d) { const s = sets.find(s => s.set_num === d.num); if (confirm(`Удалить «${s.name}»? Отметки о найденных деталях (${s.have}) пропадут.`)) { await api('/api/remove', { num: d.num }); location.hash = '#sets' } },
+  drawer: d => drawerDialog(+d.k),
+  carry(d) { opened = null; $('#fix').close(); moving = +d.k; draw(); scrollTo(0, 0) },
+  stay() { moving = null; draw() },
+  async swap(d) { const a = moving; moving = null; if (a !== +d.k) await api('/api/cabinet', { a, b: +d.k }); await refresh(); if (a !== +d.k) say('Поменял местами. Переложите и сами детали') },
+  async step(d) { const p = setParts[d.k]; await api('/api/put', { items: [{ part_num: p.part_num, color_id: p.color_id, place: p.set_num || 'closet', n: +d.n }] }); await refresh(); if (!$('#fix').open) ($(`.parts [data-act=step][data-k="${d.k}"][data-n="${d.n}"]:enabled`) || $(`.parts [data-act=step][data-k="${d.k}"]:enabled`))?.focus({ preventScroll: true }) },
+  async 'from-closet'(d) { const p = setParts[d.k], it = { part_num: p.part_num, color_id: p.color_id }; await api('/api/put', { items: [{ ...it, place: 'closet', n: -1 }, { ...it, place: p.set_num, n: 1 }] }); await refresh() },
+}
+document.addEventListener('click', async e => {
+  const b = e.target.closest('button[data-act]')
+  if (!b || b.disabled) return
+  b.disabled = true  // двойное нажатие не должно положить деталь дважды
+  try { await act[b.dataset.act](b.dataset) } catch (err) { $('#fix').close(); say(err.message) } finally { b.disabled = false }
+})
+document.addEventListener('submit', async e => { e.preventDefault(); try { await act[e.target.dataset.act](e.target.dataset) } catch (err) { $('#fix').close(); say(err.message) } })
+document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'nums') { e.preventDefault(); e.target.form.requestSubmit() } })
+let typing
+document.addEventListener('input', e => { if (e.target.id === 'nums') { clearTimeout(typing); typing = setTimeout(() => searchSets(e.target.value).catch(err => say(err.message)), 300) } })
+for (const id of ['camera', 'gallery']) $('#' + id).addEventListener('change', e => { shoot(e.target.files[0]); e.target.value = '' })
+$('#fix').addEventListener('close', () => { opened = null; if (cam?.p) act['live-back']() })  // закрыли ответ жестом «назад»: смотрим дальше
+addEventListener('hashchange', open)
+open()
+</script>
+</body>
+</html>
